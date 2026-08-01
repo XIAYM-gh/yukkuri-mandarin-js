@@ -257,7 +257,12 @@ voiceSelect.addEventListener("change", async () => {
 });
 
 (async function init() {
-  const defaultVoice = voiceSelect.value;
-  await Promise.all([loadVoice(defaultVoice), initDict()]);
-  convert();
+  const loadingOverlay = document.getElementById("loading-overlay");
+  try {
+    const defaultVoice = voiceSelect.value;
+    await Promise.all([loadVoice(defaultVoice), initDict()]);
+    convert();
+  } finally {
+    loadingOverlay.classList.add("hidden");
+  }
 })();
