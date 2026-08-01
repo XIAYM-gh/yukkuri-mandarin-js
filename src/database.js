@@ -1,10 +1,14 @@
+function normalizeYinjie(yinjie) {
+  return yinjie.replace(/ü/g, "v").replace(/u:/g, "v");
+}
+
 export class Database {
   constructor() {
     this._data = new Map();
   }
 
   insertEntry(yinjie, tone, hiragana) {
-    const key = `${yinjie}:${tone}`;
+    const key = `${normalizeYinjie(yinjie)}:${tone}`;
     this._data.set(key, { yinjie, tone, hiragana });
   }
 
@@ -15,7 +19,7 @@ export class Database {
   }
 
   queryByPinyin(yinjie, tone) {
-    const key = `${yinjie}:${tone}`;
+    const key = `${normalizeYinjie(yinjie)}:${tone}`;
     const entry = this._data.get(key);
     return entry ? [[entry.yinjie, entry.tone, entry.hiragana]] : [];
   }
@@ -23,7 +27,7 @@ export class Database {
   queryByYinjie(yinjie) {
     const results = [];
     for (const [, entry] of this._data) {
-      if (entry.yinjie === yinjie) {
+      if (entry.yinjie === normalizeYinjie(yinjie)) {
         results.push([entry.yinjie, entry.tone, entry.hiragana]);
       }
     }
@@ -32,7 +36,7 @@ export class Database {
 
   queryBatch(entries, defaultVal) {
     return entries.map(([yinjie, tone]) => {
-      const key = `${yinjie}:${tone}`;
+      const key = `${normalizeYinjie(yinjie)}:${tone}`;
       const entry = this._data.get(key);
       if (entry) return entry.hiragana;
       if (defaultVal === "keep") return yinjie;
@@ -49,13 +53,14 @@ export class Database {
   }
 
   deleteByPinyin(yinjie, tone) {
-    const key = `${yinjie}:${tone}`;
+    const key = `${normalizeYinjie(yinjie)}:${tone}`;
     this._data.delete(key);
   }
 
   deleteByYinjie(yinjie) {
+    const norm = normalizeYinjie(yinjie);
     for (const [key, entry] of this._data) {
-      if (entry.yinjie === yinjie) {
+      if (entry.yinjie === norm) {
         this._data.delete(key);
       }
     }

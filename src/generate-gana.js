@@ -420,6 +420,7 @@ export function generateHiragana(yinjie, tone, withoutAccent = false) {
   if (typeof yinjie !== "string") {
     throw new Error("参数类型错误！必须是字符串。");
   }
+  yinjie = yinjie.replace(/ü/g, "v").replace(/u:/g, "v");
   const gana = YINJIE[yinjie];
   if (!gana) return "";
 
@@ -446,7 +447,7 @@ export function generateHiragana(yinjie, tone, withoutAccent = false) {
   const base = `${gana[0]}${gana[1]}`;
 
   if (thisTone === "1" || thisTone === "5") {
-    if (yinjie === "le" && thisTone === "5") {
+    if (thisTone === "5") {
       return lastTone === "0" ? `/っ${gana[0]}` : gana[0];
     }
     if (lastTone === "0") {
