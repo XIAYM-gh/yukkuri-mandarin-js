@@ -53,10 +53,14 @@ let loadVersion = 0;
 function ttsRequest(type, payload) {
   return new Promise((resolve, reject) => {
     const handler = (e) => {
-      const { type: respType, error, wav } = e.data;
-      if (respType === "error") reject(new Error(error));
-      else if (respType === type) resolve(wav ? new Blob([wav], { type: "audio/wav" }) : undefined);
-      ttsWorker.removeEventListener("message", handler);
+      const { type: respType, forType, error, wav } = e.data;
+      if (respType === "error" && (!forType || forType === type)) {
+        reject(new Error(error));
+        ttsWorker.removeEventListener("message", handler);
+      } else if (respType === type) {
+        resolve(wav ? new Blob([wav], { type: "audio/wav" }) : undefined);
+        ttsWorker.removeEventListener("message", handler);
+      }
     };
     ttsWorker.addEventListener("message", handler);
     ttsWorker.postMessage({ type, payload });
@@ -92,6 +96,7 @@ function setLoading(loading) {
 
 speedInput.addEventListener("input", () => {
   speedValue.textContent = speedInput.value;
+  invalidateAudio();
 });
 
 function getPreviewText() {
@@ -150,7 +155,7 @@ async function speak(text, voice, speed) {
   currentAudio = new Audio(currentAudioUrl);
 
   currentAudio.addEventListener("ended", () => onPlaybackEnd());
-  currentAudio.addEventListener("error", () => onPlaybackEnd());
+  currentAudio.addEventListener("error", () => onPlaybackEnd(true));
 
   try {
     await currentAudio.play();
@@ -163,14 +168,14 @@ async function speak(text, voice, speed) {
   }
 }
 
-function onPlaybackEnd() {
+function onPlaybackEnd(failed = false) {
   if (currentAudioUrl) {
     URL.revokeObjectURL(currentAudioUrl);
     currentAudioUrl = null;
   }
   currentAudio = null;
   speakBtn.textContent = "播放语音";
-  setStatus("播放完毕", "ready");
+  setStatus(failed ? "播放失败" : "生成完毕", failed ? "error" : "ready");
   setLoading(false);
 }
 
@@ -205,6 +210,11 @@ function convert() {
     console.error("Convert error:", err);
     previewEl.textContent = `转换出错: ${err.message}`;
   }
+  invalidateAudio();
+}
+
+function invalidateAudio() {
+  lastWavBlob = null;
 }
 
 inputEl.addEventListener("input", () => {
@@ -253,6 +263,7 @@ downloadBtn.addEventListener("click", async () => {
 });
 
 voiceSelect.addEventListener("change", async () => {
+  invalidateAudio();
   await loadVoice(voiceSelect.value);
 });
 
@@ -260,7 +271,10 @@ voiceSelect.addEventListener("change", async () => {
   const loadingOverlay = document.getElementById("loading-overlay");
   try {
     const defaultVoice = voiceSelect.value;
-    await Promise.all([loadVoice(defaultVoice), initDict()]);
+    await Promise.all([
+      loadVoice(defaultVoice),
+      initDict().catch((err) => console.error("Dictionary load error:", err)),
+    ]);
     convert();
   } finally {
     loadingOverlay.classList.add("hidden");
