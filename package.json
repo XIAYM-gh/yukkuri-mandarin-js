@@ -7,6 +7,9 @@
   "exports": {
     ".": "./src/index.js"
   },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "dependencies": {
     "pinyin-pro": "^3.28.2"
   }
