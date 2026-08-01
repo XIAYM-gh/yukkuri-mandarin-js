@@ -17,7 +17,7 @@ pnpm --filter yukkuri-mandarin-app build
 
 ## 鸣谢
 
-- [Yukkuri-Mandarin \(Python 库\)](https://github.com/wubzbz/Yukkuri-Mandarin) - MIT
+- [Yukkuri-Mandarin \(Python 库\)](https://github.com/wubzbz/Yukkuri-Mandarin) - *本项目包含了此项目的 JavaScript 翻译版本* - MIT
 - [pinyin-pro](https://github.com/zh-lx/pinyin-pro) - MIT
 - [cmu-pronouncing-dictionary](https://github.com/words/cmu-pronouncing-dictionary) - ISC
 - [aquestalk.js](https://github.com/y52en/aquestalk.js) - MIT
