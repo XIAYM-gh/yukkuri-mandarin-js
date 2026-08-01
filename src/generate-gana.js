@@ -446,6 +446,9 @@ export function generateHiragana(yinjie, tone, withoutAccent = false) {
   const base = `${gana[0]}${gana[1]}`;
 
   if (thisTone === "1" || thisTone === "5") {
+    if (yinjie === "le" && thisTone === "5") {
+      return lastTone === "0" ? `/っ${gana[0]}` : gana[0];
+    }
     if (lastTone === "0") {
       return `/っ${base}`;
     }
