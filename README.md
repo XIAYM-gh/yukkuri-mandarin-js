@@ -20,7 +20,7 @@ pnpm --filter yukkuri-mandarin-app build
 - [Yukkuri-Mandarin \(Python 库\)](https://github.com/wubzbz/Yukkuri-Mandarin) - MIT
 - [pinyin-pro](https://github.com/zh-lx/pinyin-pro) - MIT
 - [cmu-pronouncing-dictionary](https://github.com/words/cmu-pronouncing-dictionary) - ISC
-- [aquestalk.js](https://github.com/words/cmu-pronouncing-dictionary) - MIT
+- [aquestalk.js](https://github.com/y52en/aquestalk.js) - MIT
 
 ## 协议
 
