@@ -1,11 +1,11 @@
 import { NonHanziModes } from "./settings.js";
 
-export function nonHanziProcess(fragments, config = null) {
+export function nonHanziProcess(fragments, config = null, { longPause = false } = {}) {
   if (!fragments || !fragments.length) return [];
 
   if (!config) {
     config = new NonHanziModes({
-      pcMode: cleanPunctuation,
+      pcMode: (fragment) => cleanPunctuation(fragment, longPause),
       jaMode: normalizeGana,
     });
   }
@@ -102,7 +102,7 @@ function punctuationConvert(fragment, mode, replace) {
   return modeHandler(fragment, mode, replace);
 }
 
-function cleanPunctuation(fragment) {
+function cleanPunctuation(fragment, longPause = false) {
   if (!fragment) return "";
   const normalStop = new Set([
     ",", "，", "、", ";", "；", ":", "：", "~", "-", "—", "…", "－", "·",
@@ -116,7 +116,7 @@ function cleanPunctuation(fragment) {
   const result = [];
   for (const char of fragment) {
     if (normalStop.has(char)) result.push("、");
-    else if (fullStop.has(char)) result.push("。");
+    else if (fullStop.has(char)) result.push(longPause ? "。。" : "。");
     else if (weakStop.has(char)) result.push(",");
     else if (questionMark.has(char)) result.push("?");
   }

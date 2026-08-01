@@ -7,7 +7,13 @@ import { DatabaseManager } from "./database-mngr.js";
 
 export function textConvert(
   sentence,
-  { withoutAccent = false, tokenizer = null, pinyinDatabase = null, nonHanziConfig = null } = {}
+  {
+    withoutAccent = false,
+    tokenizer = null,
+    pinyinDatabase = null,
+    nonHanziConfig = null,
+    longPause = false,
+  } = {}
 ) {
   if (typeof sentence !== "string") {
     throw new Error(`参数sentence必须是字符串: ${sentence}`);
@@ -17,7 +23,7 @@ export function textConvert(
   sentence = preProcess(sentence);
   const [hanzi, nonHanzi, lastType] = divide(sentence);
   const resHanzi = hanziProcess(hanzi, tokenizer, pinyinDatabase);
-  const resNonHanzi = nonHanziProcess(nonHanzi, nonHanziConfig);
+  const resNonHanzi = nonHanziProcess(nonHanzi, nonHanziConfig, { longPause });
   let result = combine(resHanzi, resNonHanzi, lastType);
   result = postProcess(result, withoutAccent);
   return result;

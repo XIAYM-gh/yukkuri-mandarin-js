@@ -1,4 +1,4 @@
-import { textConvert, NonHanziModes } from "yukkuri-mandarin-js";
+import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana } from "yukkuri-mandarin-js";
 
 const ARPA_KATA = {
   AA:"アー", AE:"ア", AH:"ア", AO:"オー",
@@ -35,7 +35,13 @@ function englishToKana(text) {
   return [...text.toUpperCase()].map(c => EN_SPELL[c] || c).join("");
 }
 
-const nonHanziConfig = new NonHanziModes({ enMode: englishToKana });
+function getNonHanziConfig() {
+  return new NonHanziModes({
+    enMode: englishToKana,
+    pcMode: (fragment) => cleanPunctuation(fragment, false),
+    jaMode: normalizeGana,
+  });
+}
 
 async function initDict() {
   const m = await import("cmu-pronouncing-dictionary");
@@ -76,6 +82,7 @@ const statusEl = document.getElementById("status");
 const speakBtn = document.getElementById("speak-btn");
 const downloadBtn = document.getElementById("download-btn");
 const accentCheckbox = document.getElementById("without-accent");
+const longPauseCheckbox = document.getElementById("long-pause");
 
 let convertTimer = null;
 let currentAudio = null;
@@ -101,6 +108,11 @@ speedInput.addEventListener("input", () => {
 
 function getPreviewText() {
   return previewEl.textContent.trim();
+}
+
+function getSpeakText() {
+  const text = getPreviewText();
+  return longPauseCheckbox.checked ? text.replace(/。/g, "。。") : text;
 }
 
 async function loadVoice(voiceName) {
@@ -200,7 +212,7 @@ function convert() {
   try {
     const result = textConvert(input, {
       withoutAccent,
-      nonHanziConfig,
+      nonHanziConfig: getNonHanziConfig(),
     });
     previewEl.textContent = result;
     if (result && voiceReady) {
@@ -223,6 +235,7 @@ inputEl.addEventListener("input", () => {
 });
 
 accentCheckbox.addEventListener("change", convert);
+longPauseCheckbox.addEventListener("change", convert);
 
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.ctrlKey) {
@@ -236,13 +249,13 @@ speakBtn.addEventListener("click", async () => {
     stopPlayback();
     return;
   }
-  const text = getPreviewText();
+  const text = getSpeakText();
   if (!text) return;
   await speak(text, voiceSelect.value, parseInt(speedInput.value, 10));
 });
 
 downloadBtn.addEventListener("click", async () => {
-  const text = getPreviewText();
+  const text = getSpeakText();
   if (!text) return;
 
   if (!lastWavBlob) {
