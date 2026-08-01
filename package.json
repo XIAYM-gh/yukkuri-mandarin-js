@@ -1,0 +1,13 @@
+{
+  "name": "yukkuri-mandarin-js",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "author": "XIAYM-gh",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "pinyin-pro": "^3.28.2"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+dist/
+*.csv
+*.xlsx
+*.old
+*.log
+.DS_Store

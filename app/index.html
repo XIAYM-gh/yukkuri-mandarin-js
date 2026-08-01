@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yukkuri Mandarin</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>ゆっくり普通话</h1>
+      <p class="subtitle">普通话 -> 伪日本语 -> AquesTalk 语音合成</p>
+    </header>
+
+    <main>
+      <section class="card">
+        <textarea id="input-text" rows="4" placeholder="输入普通话文本，例如：你好世界。">油库里普通话。你好世界。</textarea>
+        <div class="options">
+          <label class="checkbox-label">
+            <input type="checkbox" id="without-accent" />
+            去除音声记号
+          </label>
+          <span class="hint">自动转换 &middot; Ctrl+Enter 手动触发</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="preview-box" id="preview">正在转换...</div>
+      </section>
+
+      <section class="card">
+        <div class="controls">
+          <div class="control-group">
+            <label for="voice-select">音色</label>
+            <select id="voice-select">
+              <option value="f1" selected>f1（女声1）</option>
+              <option value="f2">f2（女声2）</option>
+              <option value="m1">m1（男声1）</option>
+              <option value="m2">m2（男声2）</option>
+              <option value="dvd">dvd</option>
+              <option value="imd1">imd1</option>
+              <option value="jgr">jgr</option>
+              <option value="r1">r1</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="speed">语速 <span id="speed-value">100</span></label>
+            <input type="range" id="speed" min="50" max="300" value="100" />
+          </div>
+          <div class="control-group">
+            <label>状态</label>
+            <span id="status" class="status-badge idle">准备就绪</span>
+          </div>
+        </div>
+        <div class="action-row">
+          <button id="speak-btn" class="btn primary" disabled>播放语音</button>
+          <button id="download-btn" class="btn secondary">下载 WAV</button>
+        </div>
+      </section>
+
+      <section class="card info-section">
+        <h2>使用说明</h2>
+        <ol>
+          <li>输入普通话文本，系统会自动转换为伪日本语</li>
+          <li>选择音色和语速，点击「播放语音」即可听到 AquesTalk 合成结果</li>
+          <li>音声记号（/ ' ）可模拟日语音调，勾选「去除音声记号」可得到纯平假名</li>
+          <li>音声记号可供 AquesTalk 作为アクセント記号使用，使发音更自然</li>
+          <li>英文会自动转换为片假名读音（基于 CMU 发音词典）</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
