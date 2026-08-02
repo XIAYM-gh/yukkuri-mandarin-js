@@ -3,3 +3,5 @@ packages:
   - "app"
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  aquestalk.js: patches/aquestalk.js.patch

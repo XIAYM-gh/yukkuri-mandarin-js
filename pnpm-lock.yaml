@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  aquestalk.js: 7f1384ac6d1da7b953459add1ca3e770a3fe8fb219ad7f1973908796a3fdb66d
+
 importers:
 
   .:
@@ -16,7 +19,7 @@ importers:
     dependencies:
       aquestalk.js:
         specifier: ^1.0.6
-        version: 1.0.6
+        version: 1.0.6(patch_hash=7f1384ac6d1da7b953459add1ca3e770a3fe8fb219ad7f1973908796a3fdb66d)
       cmu-pronouncing-dictionary:
         specifier: ^3.0.0
         version: 3.0.0
@@ -454,7 +457,7 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  aquestalk.js@1.0.6:
+  aquestalk.js@1.0.6(patch_hash=7f1384ac6d1da7b953459add1ca3e770a3fe8fb219ad7f1973908796a3fdb66d):
     dependencies:
       encoding-japanese: 2.2.0
       jszip: 3.10.1
