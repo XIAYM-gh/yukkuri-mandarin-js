@@ -397,6 +397,10 @@ input[type="range"]::-moz-range-thumb {
     flex-direction: column;
   }
 
+  .subtitle {
+    text-align: left;
+  }
+
   header h1 {
     text-align: left;
     font-size: 1.4rem;
