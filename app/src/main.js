@@ -198,10 +198,7 @@ async function loadVoice(voiceName) {
 }
 
 async function synthesize(text, voice, speed) {
-  if (!voiceReady) {
-    const ok = await loadVoice(voice);
-    if (!ok) return null;
-  }
+  if (!voiceReady && !(await loadVoice(voice))) return null;
   setStatus("正在合成语音...", "loading");
   setLoading(true);
   try {

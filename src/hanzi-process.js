@@ -18,7 +18,7 @@ export function hanziProcess(fragments, tokenizer, dbMngr) {
     if (item === mark) {
       pinyinList.push([mark]);
     } else {
-      const result = pinyin(item, { type: "array", toneType: "num" });
+      const result = pinyin(item, { type: "array", toneType: "num", v: true });
       if (!result.length) {
         pinyinList.push([item]);
       } else {

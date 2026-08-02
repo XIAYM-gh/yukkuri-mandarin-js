@@ -93,7 +93,9 @@ export function combine(resHanzi, resNonHanzi, lastType) {
     }
     result.push(resNonHanzi.at(-1));
   } else {
-    throw new Error("转换过程出错");
+    throw new Error(
+      `转换过程出错: hanzi片段数(${lenHanzi})与nonHanzi片段数(${lenNonHanzi})不匹配`
+    );
   }
 
   return result.join("");
@@ -139,7 +141,16 @@ export function pinyinConvert(
   }
   const hiraganaList = pinyinDatabase.serialSearch(serial, error);
 
-  const punctuationMap = { ",": "、", ".": "。", ";": ",", "?": "?" };
+  const punctuationMap = {
+    ",": "、",
+    ".": "。",
+    ";": ",",
+    "?": "?",
+    ":": "、",
+    "!": "。",
+    "-": "、",
+    "~": "、",
+  };
   const resultList = [];
   for (let i = 0; i < serial.length; i++) {
     if (serial[i][1][1] === "0") {

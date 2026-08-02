@@ -16,10 +16,5 @@
   "dependencies": {
     "pinyin-pro": "^3.28.2"
   },
-  "pnpm": {
-    "patchedDependencies": {
-      "aquestalk.js": "patches/aquestalk.js.patch"
-    }
-  },
   "packageManager": "pnpm@11.3.0"
 }

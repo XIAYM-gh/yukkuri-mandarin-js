@@ -9,7 +9,7 @@ export class Database {
 
   insertEntry(yinjie, tone, hiragana) {
     const key = `${normalizeYinjie(yinjie)}:${tone}`;
-    this._data.set(key, { yinjie, tone, hiragana });
+    this._data.set(key, { yinjie: normalizeYinjie(yinjie), tone, hiragana });
   }
 
   insertBatch(entries) {
@@ -25,9 +25,10 @@ export class Database {
   }
 
   queryByYinjie(yinjie) {
+    const norm = normalizeYinjie(yinjie);
     const results = [];
     for (const [, entry] of this._data) {
-      if (entry.yinjie === normalizeYinjie(yinjie)) {
+      if (entry.yinjie === norm) {
         results.push([entry.yinjie, entry.tone, entry.hiragana]);
       }
     }
