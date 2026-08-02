@@ -1,6 +1,8 @@
 import { load } from "aquestalk.js";
 
 let aq = null;
+let currentVoice = null;
+const voiceCache = new Map();
 let loadChain = Promise.resolve();
 
 const MAX_CACHE_ENTRIES = 8;
@@ -42,12 +44,30 @@ self.onmessage = (e) => {
   if (type === "load") {
     loadChain = loadChain
       .then(async () => {
+        const voice = payload.voice;
+        if (voice === currentVoice) {
+          self.postMessage({ type: "load", reqId });
+          return;
+        }
+        const cached = voiceCache.get(voice);
+        if (cached) {
+          if (aq) {
+            try { await aq.destroy(); } catch {}
+          }
+          aq = cached;
+          currentVoice = voice;
+          cacheClear();
+          self.postMessage({ type: "load", reqId });
+          return;
+        }
         if (aq) {
           try { await aq.destroy(); } catch {}
           aq = null;
         }
         cacheClear();
-        aq = await load(payload.voice);
+        aq = await load(voice);
+        currentVoice = voice;
+        voiceCache.set(voice, aq);
         self.postMessage({ type: "load", reqId });
       })
       .catch((err) => {
