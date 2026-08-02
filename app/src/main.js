@@ -1,4 +1,4 @@
-import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana } from "yukkuri-mandarin-js";
+import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager } from "yukkuri-mandarin-js";
 
 const ARPA_KATA = {
   AA:"アー", AE:"ア", AH:"ア", AO:"オー",
@@ -38,9 +38,15 @@ function englishToKana(text) {
 function getNonHanziConfig() {
   return new NonHanziModes({
     enMode: englishToKana,
-    pcMode: (fragment) => cleanPunctuation(fragment, false),
+    pcMode: (fragment) => cleanPunctuation(fragment, longPauseCheckbox.checked),
     jaMode: normalizeGana,
   });
+}
+
+let pinyinDb = null;
+function getPinyinDb() {
+  if (!pinyinDb) pinyinDb = new DatabaseManager();
+  return pinyinDb;
 }
 
 async function initDict() {
@@ -54,22 +60,29 @@ const ttsWorker = new Worker(
 );
 
 let voiceReady = false;
+let previewValid = false;
+let isBusy = false;
 let loadVersion = 0;
 
+let ttsSeq = 0;
 function ttsRequest(type, payload) {
   return new Promise((resolve, reject) => {
+    const reqId = ++ttsSeq;
     const handler = (e) => {
-      const { type: respType, forType, error, wav } = e.data;
-      if (respType === "error" && (!forType || forType === type)) {
+      if (e.data.reqId !== reqId) return;
+      ttsWorker.removeEventListener("message", handler);
+      const { type: respType, error, wav } = e.data;
+      if (respType === "error") {
         reject(new Error(error));
-        ttsWorker.removeEventListener("message", handler);
-      } else if (respType === type) {
-        resolve(wav ? new Blob([wav], { type: "audio/wav" }) : undefined);
-        ttsWorker.removeEventListener("message", handler);
+      } else {
+        resolve({
+          blob: wav ? new Blob([wav], { type: "audio/wav" }) : undefined,
+          cached: !!e.data.cached,
+        });
       }
     };
     ttsWorker.addEventListener("message", handler);
-    ttsWorker.postMessage({ type, payload });
+    ttsWorker.postMessage({ type, payload, reqId });
   });
 }
 
@@ -78,7 +91,9 @@ const previewEl = document.getElementById("preview");
 const voiceSelect = document.getElementById("voice-select");
 const speedInput = document.getElementById("speed");
 const speedValue = document.getElementById("speed-value");
+const speedResetBtn = document.getElementById("speed-reset");
 const statusEl = document.getElementById("status");
+const genTimeEl = document.getElementById("gen-time");
 const speakBtn = document.getElementById("speak-btn");
 const downloadBtn = document.getElementById("download-btn");
 const accentCheckbox = document.getElementById("without-accent");
@@ -88,22 +103,69 @@ let convertTimer = null;
 let currentAudio = null;
 let currentAudioUrl = null;
 let lastWavBlob = null;
+let playbackSeq = 0;
+
+const SETTINGS_KEY = "yukkuri-settings";
+
+function loadSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ voice: voiceSelect.value, speed: speedInput.value })
+    );
+  } catch {}
+}
 
 function setStatus(text, type = "idle") {
   statusEl.textContent = text;
   statusEl.className = `status-badge ${type}`;
 }
 
+function formatDuration(ms) {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function refreshControls() {
+  speakBtn.disabled = !voiceReady || !previewValid;
+  downloadBtn.disabled = !previewValid;
+}
+
 function setLoading(loading) {
-  speakBtn.disabled = loading || !voiceReady || !previewEl.textContent.trim();
+  isBusy = loading;
+  speakBtn.disabled = loading || !voiceReady || !previewValid;
+  downloadBtn.disabled = loading || !previewValid;
   inputEl.disabled = loading;
   voiceSelect.disabled = loading;
   speedInput.disabled = loading;
+  updateSpeedReset();
+}
+
+function updateSpeedReset() {
+  speedResetBtn.disabled = isBusy || Number(speedInput.value) === 100;
 }
 
 speedInput.addEventListener("input", () => {
   speedValue.textContent = speedInput.value;
   invalidateAudio();
+  saveSettings();
+  updateSpeedReset();
+});
+
+speedResetBtn.addEventListener("click", () => {
+  speedInput.value = 100;
+  speedValue.textContent = "100";
+  invalidateAudio();
+  saveSettings();
+  updateSpeedReset();
 });
 
 function getPreviewText() {
@@ -111,8 +173,7 @@ function getPreviewText() {
 }
 
 function getSpeakText() {
-  const text = getPreviewText();
-  return longPauseCheckbox.checked ? text.replace(/。/g, "。。") : text;
+  return getPreviewText();
 }
 
 async function loadVoice(voiceName) {
@@ -124,14 +185,15 @@ async function loadVoice(voiceName) {
     if (ver !== loadVersion) return false;
     voiceReady = true;
     setStatus("准备就绪", "ready");
-    speakBtn.disabled = !getPreviewText();
+    refreshControls();
     return true;
   } catch (err) {
+    if (ver !== loadVersion) return false;
     console.error("Voice load error:", err);
     setStatus(`加载失败: ${err.message}`, "error");
     return false;
   } finally {
-    setLoading(false);
+    if (ver === loadVersion) setLoading(false);
   }
 }
 
@@ -143,9 +205,13 @@ async function synthesize(text, voice, speed) {
   setStatus("正在合成语音...", "loading");
   setLoading(true);
   try {
-    const blob = await ttsRequest("speak", { text, speed });
+    const start = performance.now();
+    const { blob, cached } = await ttsRequest("speak", { text, speed });
+    const elapsed = performance.now() - start;
     lastWavBlob = blob;
     downloadBtn.disabled = false;
+    genTimeEl.textContent = `生成用时 ${formatDuration(elapsed)}${cached ? "（已缓存）" : ""}`;
+    genTimeEl.hidden = false;
     setStatus("合成完成", "ready");
     return blob;
   } catch (err) {
@@ -157,25 +223,30 @@ async function synthesize(text, voice, speed) {
 }
 
 async function speak(text, voice, speed) {
+  const seq = ++playbackSeq;
   if (currentAudio) stopPlayback();
 
   const blob = await synthesize(text, voice, speed);
-  if (!blob) return;
+  if (!blob || seq !== playbackSeq) return;
 
-  setLoading(true);
   currentAudioUrl = URL.createObjectURL(blob);
   currentAudio = new Audio(currentAudioUrl);
 
-  currentAudio.addEventListener("ended", () => onPlaybackEnd());
-  currentAudio.addEventListener("error", () => onPlaybackEnd(true));
+  currentAudio.addEventListener("ended", () => {
+    if (seq === playbackSeq) onPlaybackEnd();
+  });
+  currentAudio.addEventListener("error", () => {
+    if (seq === playbackSeq) onPlaybackEnd(true);
+  });
 
   try {
     await currentAudio.play();
-    speakBtn.textContent = "停止";
+    if (seq !== playbackSeq) return;
     setStatus("正在播放...", "playing");
   } catch (err) {
-    onPlaybackEnd();
+    if (seq !== playbackSeq) return;
     if (err.name === "AbortError") return;
+    onPlaybackEnd();
     setStatus(`播放失败: ${err.message}`, "error");
   }
 }
@@ -188,7 +259,7 @@ function onPlaybackEnd(failed = false) {
   currentAudio = null;
   speakBtn.textContent = "播放语音";
   setStatus(failed ? "播放失败" : "生成完毕", failed ? "error" : "ready");
-  setLoading(false);
+  refreshControls();
 }
 
 function stopPlayback() {
@@ -204,7 +275,9 @@ function convert() {
   const input = inputEl.value.trim();
   if (!input) {
     previewEl.textContent = "（请输入中文）";
-    speakBtn.disabled = true;
+    previewValid = false;
+    refreshControls();
+    invalidateAudio();
     return;
   }
 
@@ -212,16 +285,22 @@ function convert() {
   try {
     const result = textConvert(input, {
       withoutAccent,
+      pinyinDatabase: getPinyinDb(),
       nonHanziConfig: getNonHanziConfig(),
     });
-    previewEl.textContent = result;
-    if (result && voiceReady) {
-      speakBtn.disabled = false;
+    if (result) {
+      previewEl.textContent = result;
+      previewValid = true;
+    } else {
+      previewEl.textContent = "（无可转换内容）";
+      previewValid = false;
     }
   } catch (err) {
     console.error("Convert error:", err);
     previewEl.textContent = `转换出错: ${err.message}`;
+    previewValid = false;
   }
+  refreshControls();
   invalidateAudio();
 }
 
@@ -229,7 +308,16 @@ function invalidateAudio() {
   lastWavBlob = null;
 }
 
-inputEl.addEventListener("input", () => {
+function flushConvert() {
+  if (convertTimer) {
+    clearTimeout(convertTimer);
+    convertTimer = null;
+    convert();
+  }
+}
+
+inputEl.addEventListener("input", (e) => {
+  if (e.isComposing) return;
   clearTimeout(convertTimer);
   convertTimer = setTimeout(convert, 300);
 });
@@ -238,23 +326,24 @@ accentCheckbox.addEventListener("change", convert);
 longPauseCheckbox.addEventListener("change", convert);
 
 inputEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.ctrlKey) {
+  if (e.key === "Enter" && e.ctrlKey && !e.isComposing) {
     clearTimeout(convertTimer);
+    convertTimer = null;
     convert();
   }
 });
 
 speakBtn.addEventListener("click", async () => {
-  if (currentAudio) {
-    stopPlayback();
-    return;
-  }
+  flushConvert();
+  if (!previewValid) return;
   const text = getSpeakText();
   if (!text) return;
   await speak(text, voiceSelect.value, parseInt(speedInput.value, 10));
 });
 
 downloadBtn.addEventListener("click", async () => {
+  flushConvert();
+  if (!previewValid) return;
   const text = getSpeakText();
   if (!text) return;
 
@@ -263,26 +352,39 @@ downloadBtn.addEventListener("click", async () => {
     downloadBtn.disabled = true;
     downloadBtn.textContent = "合成中...";
     await synthesize(text, voiceSelect.value, parseInt(speedInput.value, 10));
-    downloadBtn.disabled = false;
+    downloadBtn.disabled = !previewValid;
     downloadBtn.textContent = btnText;
   }
 
   if (!lastWavBlob) return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(lastWavBlob);
-  a.download = `yukkuri-${Date.now()}.wav`;
+  a.download = `yukkuri-${voiceSelect.value}-${speedInput.value}-${Date.now()}.wav`;
   a.click();
   URL.revokeObjectURL(a.href);
 });
 
 voiceSelect.addEventListener("change", async () => {
   invalidateAudio();
+  saveSettings();
   await loadVoice(voiceSelect.value);
 });
 
 (async function init() {
   const loadingOverlay = document.getElementById("loading-overlay");
   try {
+    const saved = loadSettings();
+    if (saved.voice && [...voiceSelect.options].some((o) => o.value === saved.voice)) {
+      voiceSelect.value = saved.voice;
+    }
+    if (saved.speed) {
+      const v = Number(saved.speed);
+      if (Number.isFinite(v)) {
+        speedInput.value = Math.min(Math.max(v, speedInput.min), speedInput.max);
+        speedValue.textContent = speedInput.value;
+      }
+    }
+    updateSpeedReset();
     const defaultVoice = voiceSelect.value;
     await Promise.all([
       loadVoice(defaultVoice),

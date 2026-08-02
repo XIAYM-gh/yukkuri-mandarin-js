@@ -60,7 +60,7 @@ export function digitToChinese(number) {
     return `${integralRead(integerPart)}点${fractionalRead(fractionalPart)}`;
   }
 
-  if (number.length > 13 || number.length === 1) {
+  if (number.length > 15 || number.length === 1) {
     return fractionalRead(number);
   }
 

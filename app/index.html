@@ -54,12 +54,16 @@
             </select>
           </div>
           <div class="control-group">
-            <label for="speed">语速 <span id="speed-value">100</span></label>
+            <div class="control-label-row">
+              <label for="speed">语速 <span id="speed-value">100</span></label>
+              <button type="button" id="speed-reset" class="speed-reset">重置</button>
+            </div>
             <input type="range" id="speed" min="50" max="300" value="100" />
           </div>
           <div class="control-group">
             <label>状态</label>
-            <span id="status" class="status-badge idle">准备就绪</span>
+            <span id="status" class="status-badge idle" role="status" aria-live="polite">准备就绪</span>
+            <span id="gen-time" class="gen-time" hidden></span>
           </div>
         </div>
         <div class="action-row">

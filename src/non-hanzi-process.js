@@ -59,6 +59,10 @@ function classify(char) {
     return "latin";
   }
 
+  if (char === " " || char === "…" || char === "—" || char === "·") {
+    return "punctuation";
+  }
+
   const punctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
   if (punctuation.includes(char)) return "punctuation";
 
@@ -105,7 +109,7 @@ function punctuationConvert(fragment, mode, replace) {
 function cleanPunctuation(fragment, longPause = false) {
   if (!fragment) return "";
   const normalStop = new Set([
-    ",", "，", "、", ";", "；", ":", "：", "~", "-", "—", "…", "－", "·",
+    ",", "，", "、", ";", "；", ":", "：", "~", "-", "—", "…", "－", "·", " ",
   ]);
   const fullStop = new Set([".", "｡", "。", "!", "！"]);
   const weakStop = new Set([

@@ -13,6 +13,9 @@
   --text-dim: #888888;
   --success: #4a4a4a;
   --warning: #666666;
+  --ok: #2e7d32;
+  --error: #c62828;
+  --playing: #1565c0;
   --radius: 6px;
   --font: "Noto Sans SC", "Hiragino Maru Gothic Pro", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
@@ -27,6 +30,9 @@
     --text-dim: #777777;
     --success: #aaaaaa;
     --warning: #999999;
+    --ok: #81c784;
+    --error: #ef5350;
+    --playing: #64b5f6;
   }
 }
 
@@ -150,6 +156,35 @@ textarea:focus {
   color: var(--text-dim);
 }
 
+.control-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.speed-reset {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  font-family: var(--font);
+  padding: 0.15rem 0.6rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.speed-reset:not(:disabled):hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.speed-reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 select, input[type="range"] {
   width: 100%;
 }
@@ -173,6 +208,44 @@ select:focus {
 input[type="range"] {
   accent-color: var(--accent);
   height: 5px;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8.5px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text);
+  cursor: pointer;
 }
 
 .loading-overlay {
@@ -233,6 +306,27 @@ input[type="range"] {
   border-top-color: var(--text-dim);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
+}
+
+.status-badge.ready {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.status-badge.playing {
+  color: var(--playing);
+  border-color: var(--playing);
+}
+
+.status-badge.error {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.gen-time {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: var(--mono);
 }
 
 .btn {
