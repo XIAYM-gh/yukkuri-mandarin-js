@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Yukkuri Mandarin</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗣️</text></svg>">
   <link rel="stylesheet" href="/src/style.css" />
 </head>
+
 <body>
   <div id="loading-overlay" class="loading-overlay">
     <div class="spinner"></div>
@@ -36,6 +39,7 @@
             <input type="checkbox" id="disable-jit" />
             兼容模式（关闭JIT）
           </label>
+        </div>
       </section>
 
       <section class="card">
@@ -62,10 +66,6 @@
               <span id="status" class="status-badge idle" role="status" aria-live="polite">准备就绪</span>
               <span id="gen-time" class="gen-time" hidden></span>
             </div>
-            <div class="control-group action-group">
-              <button id="speak-btn" class="btn primary" disabled>播放语音</button>
-              <button id="download-btn" class="btn secondary">下载 WAV</button>
-            </div>
           </div>
           <div class="controls-sliders">
             <div class="control-group">
@@ -83,6 +83,10 @@
               <input type="range" id="pitch" min="-12" max="12" value="0" step="0.5" />
             </div>
           </div>
+          <div class="control-group action-group">
+            <button id="speak-btn" class="btn primary" disabled>播放语音</button>
+            <button id="download-btn" class="btn secondary">下载 WAV</button>
+          </div>
         </div>
       </section>
 
@@ -90,9 +94,9 @@
         <h2>使用说明</h2>
         <ol>
           <li>输入普通话文本，系统会自动转换为伪日本语</li>
-          <li>选择音色和语速，点击「播放语音」即可听到 AquesTalk 合成结果</li>
+          <li>选择音色、语速和音调，点击「播放语音」即可听到 AquesTalk 合成结果</li>
           <li>勾选「去除音声记号」可得到纯平假名，保留记号则模拟真实读音</li>
-          <li>音调滑块可在播放时实时变调，下载 WAV 时也会自动应用</li>
+          <li>音调滑块调节声音高低（±12 半音），合成时自动补偿语速保持时长不变</li>
           <li>英文会自动转换为片假名读音（基于 CMU 发音词典）</li>
           <li>不支持的字符（如生僻字、emoji）会被自动过滤，并在文本框中高亮标记</li>
         </ol>
@@ -101,4 +105,5 @@
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
+
 </html>

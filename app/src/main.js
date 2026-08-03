@@ -1,5 +1,4 @@
 import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager, isSupported, filterUnsupported } from "yukkuri-mandarin-js";
-import * as Tone from "tone";
 
 const ARPA_KATA = {
   AA:"アー", AE:"ア", AH:"ア", AO:"オー",
@@ -10,12 +9,15 @@ const ARPA_KATA = {
   F:"フ", G:"グ", HH:"ハ", JH:"ジ",
   K:"ク", L:"ル", M:"ム", N:"ン",
   NG:"ング", P:"プ", R:"ル", S:"ス",
-  SH:"シ", T:"ト", TH:"ス", V:"ヴ",
+  SH:"シ", T:"ト", TH:"ス", V:"ブ",
   W:"ワ", Y:"イ", Z:"ズ", ZH:"ジ",
 };
 
 function arpaToKana(arpa) {
-  return arpa.split(/\s+/).map(ph => ARPA_KATA[ph.replace(/\d/g, "")] || ph).join("");
+  const phones = arpa.split(/\s+/);
+  const end = phones.indexOf("#");
+  const validPhones = end >= 0 ? phones.slice(0, end) : phones;
+  return validPhones.map(ph => ARPA_KATA[ph.replace(/\d/g, "")] || "").join("");
 }
 
 const EN_SPELL = {
@@ -23,7 +25,7 @@ const EN_SPELL = {
   F:"エフ", G:"ジー", H:"エイチ", I:"アイ", J:"ジェー",
   K:"ケー", L:"エル", M:"エム", N:"エヌ", O:"オー",
   P:"ピー", Q:"キュー", R:"アール", S:"エス", T:"ティー",
-  U:"ユー", V:"ヴィー", W:"ダブリュー", X:"エックス", Y:"ワイ", Z:"ゼット",
+  U:"ユー", V:"ブイ", W:"ダブリュー", X:"エックス", Y:"ワイ", Z:"ゼット",
 };
 
 let dictionary = null;
@@ -122,9 +124,9 @@ if (savedJit !== null) {
 
 let convertTimer = null;
 let lastWavBlob = null;
+let currentAudio = null;
+let currentAudioUrl = null;
 let playbackSeq = 0;
-let tonePlayer = null;
-
 const highlightLayer = document.createElement("div");
 highlightLayer.className = "highlight-layer";
 inputEl.parentNode.insertBefore(highlightLayer, inputEl);
@@ -309,25 +311,32 @@ async function speak(text, voice, speed) {
   const seq = ++playbackSeq;
   stopPlayback();
 
-  const blob = await synthesize(text, voice, speed);
+  const pitch = Number(pitchInput.value);
+  const pitchRate = Math.pow(2, pitch / 12);
+  const pitchSpeed = Math.round(speed / pitchRate);
+  const clampedSpeed = Math.max(50, Math.min(300, pitchSpeed));
+
+  const blob = await synthesize(text, voice, clampedSpeed);
   if (!blob || seq !== playbackSeq) return;
 
-  await Tone.start();
-  if (seq !== playbackSeq) return;
-
-  const pitchRate = Math.pow(2, Number(pitchInput.value) / 12);
-
   const url = URL.createObjectURL(blob);
-  const player = new Tone.Player().toDestination();
-  player.playbackRate = pitchRate;
-  player.onstop = () => {
+  const audio = new Audio(url);
+  audio.playbackRate = pitchRate;
+  audio.preservesPitch = false;
+  audio.addEventListener("ended", () => {
     if (seq === playbackSeq) onPlaybackEnd();
-  };
+  });
+  audio.addEventListener("error", () => {
+    if (seq !== playbackSeq) return;
+    onPlaybackEnd();
+    setStatus("播放失败", "error");
+  });
 
   try {
-    await player.load(url);
+    await audio.play();
   } catch (err) {
     URL.revokeObjectURL(url);
+    if (err.name === "AbortError") return;
     if (seq !== playbackSeq) return;
     onPlaybackEnd();
     setStatus(`播放失败: ${err.message}`, "error");
@@ -335,31 +344,33 @@ async function speak(text, voice, speed) {
   }
 
   if (seq !== playbackSeq) {
-    player.dispose();
+    audio.pause();
+    audio.src = "";
     URL.revokeObjectURL(url);
     return;
   }
 
-  tonePlayer = player;
-  player.start();
+  currentAudio = audio;
+  currentAudioUrl = url;
   setStatus("正在播放...", "playing");
 }
 
 function onPlaybackEnd() {
-  if (tonePlayer) {
-    tonePlayer.dispose();
-    tonePlayer = null;
-  }
   speakBtn.textContent = "播放语音";
   setStatus("生成完毕", "ready");
   refreshControls();
 }
 
 function stopPlayback() {
-  if (tonePlayer) {
-    tonePlayer.stop();
-    tonePlayer.dispose();
-    tonePlayer = null;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.src = "";
+    currentAudio.load();
+    currentAudio = null;
+  }
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
   }
   speakBtn.textContent = "播放语音";
   setStatus("已停止", "ready");
@@ -444,68 +455,24 @@ speakBtn.addEventListener("click", async () => {
   await speak(text, voiceSelect.value, parseInt(speedInput.value, 10));
 });
 
-async function renderPitchedWav(blob, pitchSemitones) {
-  const arrayBuffer = await blob.arrayBuffer();
+const pitchWorker = new Worker(
+  new URL("./pitch-worker.js", import.meta.url),
+  { type: "module" }
+);
 
-  const measurer = new AudioContext();
-  const srcBuffer = await measurer.decodeAudioData(arrayBuffer.slice(0));
-  const duration = srcBuffer.duration;
-  const sampleRate = srcBuffer.sampleRate;
-  const channels = srcBuffer.numberOfChannels;
-  measurer.close();
-
-  const result = await Tone.Offline((ctx) => {
-    const load = Tone.ToneAudioBuffer.fromArray(
-      Array.from({ length: channels }, (_, ch) => srcBuffer.getChannelData(ch))
-    );
-    const player = new Tone.Player(load).toDestination();
-    player.playbackRate = Math.pow(2, pitchSemitones / 12);
-    player.start(0);
-  }, duration / Math.pow(2, pitchSemitones / 12), channels, sampleRate);
-
-  return wavFromAudioBuffer(result);
-}
-
-function wavFromAudioBuffer(buf) {
-  const numChannels = buf.numberOfChannels;
-  const sampleRate = buf.sampleRate;
-  const length = buf.length;
-  const bitsPerSample = 16;
-  const byteRate = sampleRate * numChannels * bitsPerSample / 8;
-  const blockAlign = numChannels * bitsPerSample / 8;
-  const dataSize = length * blockAlign;
-  const buffer = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(buffer);
-
-  function writeString(offset, str) {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-  }
-
-  writeString(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
-  writeString(8, "WAVE");
-  writeString(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, bitsPerSample, true);
-  writeString(36, "data");
-  view.setUint32(40, dataSize, true);
-
-  let offset = 44;
-  for (let i = 0; i < length; i++) {
-    for (let ch = 0; ch < numChannels; ch++) {
-      const sample = Math.max(-1, Math.min(1, buf.getChannelData(ch)[i]));
-      const val = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
-      view.setInt16(offset, val, true);
-      offset += 2;
-    }
-  }
-
-  return new Blob([buffer], { type: "audio/wav" });
+let _pitchReqId = 0;
+function renderPitchedWav(blob, pitchSemitones) {
+  return new Promise((resolve, reject) => {
+    const id = ++_pitchReqId;
+    const handler = (e) => {
+      if (e.data.id !== id) return;
+      pitchWorker.removeEventListener("message", handler);
+      if (e.data.ok) resolve(e.data.blob);
+      else reject(new Error(e.data.error));
+    };
+    pitchWorker.addEventListener("message", handler);
+    pitchWorker.postMessage({ blob, pitchSemitones, id });
+  });
 }
 
 downloadBtn.addEventListener("click", async () => {
