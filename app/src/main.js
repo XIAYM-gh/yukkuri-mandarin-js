@@ -1,4 +1,5 @@
 import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager, isSupported, filterUnsupported } from "yukkuri-mandarin-js";
+import * as Tone from "tone";
 
 const ARPA_KATA = {
   AA:"アー", AE:"ア", AH:"ア", AO:"オー",
@@ -92,6 +93,9 @@ const voiceSelect = document.getElementById("voice-select");
 const speedInput = document.getElementById("speed");
 const speedValue = document.getElementById("speed-value");
 const speedResetBtn = document.getElementById("speed-reset");
+const pitchInput = document.getElementById("pitch");
+const pitchValue = document.getElementById("pitch-value");
+const pitchResetBtn = document.getElementById("pitch-reset");
 const statusEl = document.getElementById("status");
 const genTimeEl = document.getElementById("gen-time");
 const speakBtn = document.getElementById("speak-btn");
@@ -117,10 +121,11 @@ if (savedJit !== null) {
 }
 
 let convertTimer = null;
-let currentAudio = null;
-let currentAudioUrl = null;
 let lastWavBlob = null;
 let playbackSeq = 0;
+let tonePlayer = null;
+let tonePitchShift = null;
+let _toneGate = null;
 
 const highlightLayer = document.createElement("div");
 highlightLayer.className = "highlight-layer";
@@ -186,7 +191,12 @@ function saveSettings() {
   try {
     localStorage.setItem(
       SETTINGS_KEY,
-      JSON.stringify({ voice: voiceSelect.value, speed: speedInput.value, jitFallback: jitCheckbox.checked })
+      JSON.stringify({
+        voice: voiceSelect.value,
+        speed: speedInput.value,
+        pitch: pitchInput.value,
+        disableJit: disableJitCheckbox.checked,
+      })
     );
   } catch {}
 }
@@ -213,18 +223,16 @@ function setLoading(loading) {
   inputEl.disabled = loading;
   voiceSelect.disabled = loading;
   speedInput.disabled = loading;
-  updateSpeedReset();
-}
-
-function updateSpeedReset() {
-  speedResetBtn.disabled = isBusy || Number(speedInput.value) === 100;
+  pitchInput.disabled = loading;
+  speedResetBtn.disabled = loading || Number(speedInput.value) === 100;
+  pitchResetBtn.disabled = loading || Number(pitchInput.value) === 0;
 }
 
 speedInput.addEventListener("input", () => {
   speedValue.textContent = speedInput.value;
   invalidateAudio();
   saveSettings();
-  updateSpeedReset();
+  speedResetBtn.disabled = Number(speedInput.value) === 100;
 });
 
 speedResetBtn.addEventListener("click", () => {
@@ -232,7 +240,25 @@ speedResetBtn.addEventListener("click", () => {
   speedValue.textContent = "100";
   invalidateAudio();
   saveSettings();
-  updateSpeedReset();
+  speedResetBtn.disabled = true;
+});
+
+pitchInput.addEventListener("input", () => {
+  const val = Number(pitchInput.value);
+  pitchValue.textContent = val > 0 ? `+${val}` : `${val}`;
+  if (tonePitchShift) {
+    tonePitchShift.pitch = val;
+  }
+  pitchResetBtn.disabled = val === 0;
+});
+
+pitchResetBtn.addEventListener("click", () => {
+  pitchInput.value = 0;
+  pitchValue.textContent = "0";
+  if (tonePitchShift) {
+    tonePitchShift.pitch = 0;
+  }
+  pitchResetBtn.disabled = true;
 });
 
 function getSpeakText() {
@@ -289,51 +315,71 @@ async function synthesize(text, voice, speed) {
 
 async function speak(text, voice, speed) {
   const seq = ++playbackSeq;
-  if (currentAudio) stopPlayback();
+  stopPlayback();
 
   const blob = await synthesize(text, voice, speed);
   if (!blob || seq !== playbackSeq) return;
 
-  currentAudioUrl = URL.createObjectURL(blob);
-  currentAudio = new Audio(currentAudioUrl);
+  await Tone.start();
+  if (seq !== playbackSeq) return;
 
-  currentAudio.addEventListener("ended", () => {
+  // Reuse or create pitch shift node (persistent across playbacks)
+  if (!tonePitchShift) {
+    tonePitchShift = new Tone.PitchShift({
+      pitch: Number(pitchInput.value),
+      windowSize: 0.1,
+    }).toDestination();
+  } else {
+    tonePitchShift.pitch = Number(pitchInput.value);
+  }
+
+  // Fresh player per playback
+  const url = URL.createObjectURL(blob);
+  const player = new Tone.Player().connect(tonePitchShift);
+  player.onstop = () => {
     if (seq === playbackSeq) onPlaybackEnd();
-  });
-  currentAudio.addEventListener("error", () => {
-    if (seq === playbackSeq) onPlaybackEnd(true);
-  });
+  };
 
   try {
-    await currentAudio.play();
-    if (seq !== playbackSeq) return;
-    setStatus("正在播放...", "playing");
+    await player.load(url);
   } catch (err) {
+    URL.revokeObjectURL(url);
     if (seq !== playbackSeq) return;
-    if (err.name === "AbortError") return;
     onPlaybackEnd();
     setStatus(`播放失败: ${err.message}`, "error");
+    return;
   }
+
+  if (seq !== playbackSeq) {
+    player.dispose();
+    URL.revokeObjectURL(url);
+    return;
+  }
+
+  tonePlayer = player;
+  player.start();
+  setStatus("正在播放...", "playing");
 }
 
-function onPlaybackEnd(failed = false) {
-  if (currentAudioUrl) {
-    URL.revokeObjectURL(currentAudioUrl);
-    currentAudioUrl = null;
+function onPlaybackEnd() {
+  if (tonePlayer) {
+    tonePlayer.dispose();
+    tonePlayer = null;
   }
-  currentAudio = null;
   speakBtn.textContent = "播放语音";
-  setStatus(failed ? "播放失败" : "生成完毕", failed ? "error" : "ready");
+  setStatus("生成完毕", "ready");
   refreshControls();
 }
 
 function stopPlayback() {
-  if (!currentAudio) return;
-  currentAudio.pause();
-  currentAudio.src = "";
-  currentAudio.load();
-  onPlaybackEnd();
+  if (tonePlayer) {
+    tonePlayer.stop();
+    tonePlayer.dispose();
+    tonePlayer = null;
+  }
+  speakBtn.textContent = "播放语音";
   setStatus("已停止", "ready");
+  refreshControls();
 }
 
 function convert() {
@@ -414,6 +460,76 @@ speakBtn.addEventListener("click", async () => {
   await speak(text, voiceSelect.value, parseInt(speedInput.value, 10));
 });
 
+async function renderPitchedWav(blob, pitchSemitones) {
+  // Convert blob → AudioBuffer → render through PitchShift → return WAV blob
+  const arrayBuffer = await blob.arrayBuffer();
+  const url = URL.createObjectURL(blob);
+
+  // Measure source duration
+  const measurer = new AudioContext();
+  const srcBuffer = await measurer.decodeAudioData(arrayBuffer.slice(0));
+  const duration = srcBuffer.duration;
+  const sampleRate = srcBuffer.sampleRate;
+  const channels = srcBuffer.numberOfChannels;
+  measurer.close();
+
+  // Offline render with pitch shift
+  const result = await Tone.Offline((ctx) => {
+    // Create a Player from the loaded buffer
+    const load = Tone.ToneAudioBuffer.fromArray(
+      Array.from({ length: channels }, (_, ch) => srcBuffer.getChannelData(ch))
+    );
+    const player = new Tone.Player(load)
+      .connect(new Tone.PitchShift({ pitch: pitchSemitones }).toDestination());
+    player.start(0);
+  }, duration, channels, sampleRate);
+
+  URL.revokeObjectURL(url);
+  return wavFromAudioBuffer(result);
+}
+
+function wavFromAudioBuffer(buf) {
+  const numChannels = buf.numberOfChannels;
+  const sampleRate = buf.sampleRate;
+  const length = buf.length;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * numChannels * bitsPerSample / 8;
+  const blockAlign = numChannels * bitsPerSample / 8;
+  const dataSize = length * blockAlign;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  function writeString(offset, str) {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  }
+
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeString(36, "data");
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  for (let i = 0; i < length; i++) {
+    for (let ch = 0; ch < numChannels; ch++) {
+      const sample = Math.max(-1, Math.min(1, buf.getChannelData(ch)[i]));
+      const val = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+      view.setInt16(offset, val, true);
+      offset += 2;
+    }
+  }
+
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
 downloadBtn.addEventListener("click", async () => {
   flushConvert();
   if (!previewValid) return;
@@ -430,9 +546,26 @@ downloadBtn.addEventListener("click", async () => {
   }
 
   if (!lastWavBlob) return;
+
+  const pitch = Number(pitchInput.value);
+  let wavBlob = lastWavBlob;
+  if (pitch !== 0) {
+    const btnText = downloadBtn.textContent;
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = "渲染中...";
+    try {
+      wavBlob = await renderPitchedWav(lastWavBlob, pitch);
+    } catch (err) {
+      console.error("Pitch render error:", err);
+      setStatus("渲染失败", "error");
+    }
+    downloadBtn.disabled = !previewValid;
+    downloadBtn.textContent = btnText;
+  }
+
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(lastWavBlob);
-  a.download = `yukkuri-${voiceSelect.value}-${speedInput.value}-${Date.now()}.wav`;
+  a.href = URL.createObjectURL(wavBlob);
+  a.download = `yukkuri-${voiceSelect.value}-${speedInput.value}-${String(pitch).replace(".", "_")}-${Date.now()}.wav`;
   a.click();
   URL.revokeObjectURL(a.href);
 });
@@ -457,7 +590,15 @@ voiceSelect.addEventListener("change", async () => {
         speedValue.textContent = speedInput.value;
       }
     }
-    updateSpeedReset();
+    if (saved.pitch) {
+      const v = Number(saved.pitch);
+      if (Number.isFinite(v)) {
+        pitchInput.value = String(v);
+        pitchValue.textContent = v > 0 ? `+${v}` : `${v}`;
+      }
+    }
+    speedResetBtn.disabled = Number(speedInput.value) === 100;
+    pitchResetBtn.disabled = Number(pitchInput.value) === 0;
     const defaultVoice = voiceSelect.value;
     await Promise.all([
       loadVoice(defaultVoice),

@@ -168,17 +168,71 @@ header h1 {
   color: var(--text);
 }
 
-.controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.controls-panel {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.controls-main {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.controls-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .control-group {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+}
+
+.action-group {
+  flex-direction: row;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.action-group .btn {
+  flex: 1;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.action-group .btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.action-group .btn.primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.action-group .btn.primary:not(:disabled):hover {
+  opacity: 0.8;
+}
+
+.action-group .btn.secondary:not(:disabled):hover {
+  background: var(--bg);
 }
 
 .control-group label {
@@ -193,24 +247,24 @@ header h1 {
   gap: 0.5rem;
 }
 
-.speed-reset {
+.reset-btn {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--text-dim);
   font-size: 0.75rem;
   font-family: var(--font);
-  padding: 0.15rem 0.6rem;
+  padding: 0.15rem 0.55rem;
   border-radius: 4px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
-.speed-reset:not(:disabled):hover {
+.reset-btn:not(:disabled):hover {
   background: var(--bg);
   color: var(--text);
 }
 
-.speed-reset:disabled {
+.reset-btn:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -359,42 +413,10 @@ input[type="range"]::-moz-range-thumb {
   font-family: var(--mono);
 }
 
-.btn {
-  flex: 1;
-  padding: 0.55rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  font-family: var(--font);
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.btn.primary {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
-}
-
-.btn.primary:not(:disabled):hover {
-  opacity: 0.8;
-}
-
-.btn.secondary:not(:disabled):hover {
-  background: var(--bg);
-}
-
-.action-row {
-  display: flex;
-  gap: 0.5rem;
+.gen-time {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: var(--mono);
 }
 
 .card h2 {
@@ -458,11 +480,11 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 480px) {
-  .controls {
-    grid-template-columns: 1fr;
+  .controls-panel {
+    flex-direction: column;
   }
 
-  .action-row {
+  .action-group {
     flex-direction: column;
   }
 

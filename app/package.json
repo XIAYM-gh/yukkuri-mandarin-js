@@ -11,6 +11,7 @@
   "dependencies": {
     "aquestalk.js": "^1.0.6",
     "cmu-pronouncing-dictionary": "^3.0.0",
+    "tone": "15.1.22",
     "yukkuri-mandarin-js": "workspace:*"
   },
   "engines": {

@@ -42,37 +42,47 @@
         <div class="preview-box" id="preview">正在转换...</div>
       </section>
 
-      <section class="card">
-        <div class="controls">
-          <div class="control-group">
-            <label for="voice-select">音色</label>
-            <select id="voice-select">
-              <option value="f1" selected>f1（女声1）</option>
-              <option value="f2">f2（女声2）</option>
-              <option value="m1">m1（男声1）</option>
-              <option value="m2">m2（男声2）</option>
-              <option value="dvd">dvd</option>
-              <option value="imd1">imd1</option>
-              <option value="jgr">jgr</option>
-              <option value="r1">r1</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <div class="control-label-row">
-              <label for="speed">语速 <span id="speed-value">100</span></label>
-              <button type="button" id="speed-reset" class="speed-reset">重置</button>
+      <section class="card controls-card">
+        <div class="controls-panel">
+          <div class="controls-main">
+            <div class="control-group">
+              <label for="voice-select">音色</label>
+              <select id="voice-select">
+                <option value="f1" selected>f1（女声1）</option>
+                <option value="f2">f2（女声2）</option>
+                <option value="m1">m1（男声1）</option>
+                <option value="m2">m2（男声2）</option>
+                <option value="dvd">dvd</option>
+                <option value="imd1">imd1</option>
+                <option value="jgr">jgr</option>
+                <option value="r1">r1</option>
+              </select>
             </div>
-            <input type="range" id="speed" min="50" max="300" value="100" />
+            <div class="control-group">
+              <span id="status" class="status-badge idle" role="status" aria-live="polite">准备就绪</span>
+              <span id="gen-time" class="gen-time" hidden></span>
+            </div>
+            <div class="control-group action-group">
+              <button id="speak-btn" class="btn primary" disabled>播放语音</button>
+              <button id="download-btn" class="btn secondary">下载 WAV</button>
+            </div>
           </div>
-          <div class="control-group">
-            <label>状态</label>
-            <span id="status" class="status-badge idle" role="status" aria-live="polite">准备就绪</span>
-            <span id="gen-time" class="gen-time" hidden></span>
+          <div class="controls-sliders">
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="speed">语速 <span id="speed-value">100</span></label>
+                <button type="button" id="speed-reset" class="reset-btn">重置</button>
+              </div>
+              <input type="range" id="speed" min="50" max="300" value="100" />
+            </div>
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="pitch">音调 <span id="pitch-value">0</span></label>
+                <button type="button" id="pitch-reset" class="reset-btn">重置</button>
+              </div>
+              <input type="range" id="pitch" min="-12" max="12" value="0" step="0.5" />
+            </div>
           </div>
-        </div>
-        <div class="action-row">
-          <button id="speak-btn" class="btn primary" disabled>播放语音</button>
-          <button id="download-btn" class="btn secondary">下载 WAV</button>
         </div>
       </section>
 
@@ -81,9 +91,10 @@
         <ol>
           <li>输入普通话文本，系统会自动转换为伪日本语</li>
           <li>选择音色和语速，点击「播放语音」即可听到 AquesTalk 合成结果</li>
-          <li>音声记号（/ ' ）可模拟日语音调，勾选「去除音声记号」可得到纯平假名</li>
-          <li>音声记号可供 AquesTalk 作为アクセント記号使用，使发音更自然</li>
+          <li>勾选「去除音声记号」可得到纯平假名，保留记号则模拟真实读音</li>
+          <li>音调滑块可在播放时实时变调，下载 WAV 时也会自动应用</li>
           <li>英文会自动转换为片假名读音（基于 CMU 发音词典）</li>
+          <li>不支持的字符（如生僻字、emoji）会被自动过滤，并在文本框中高亮标记</li>
         </ol>
       </section>
     </main>
