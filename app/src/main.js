@@ -1,4 +1,4 @@
-import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager } from "yukkuri-mandarin-js";
+import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager, isSupported, filterUnsupported } from "yukkuri-mandarin-js";
 
 const ARPA_KATA = {
   AA:"アー", AE:"ア", AH:"ア", AO:"オー",
@@ -98,12 +98,79 @@ const speakBtn = document.getElementById("speak-btn");
 const downloadBtn = document.getElementById("download-btn");
 const accentCheckbox = document.getElementById("without-accent");
 const longPauseCheckbox = document.getElementById("long-pause");
+const disableJitCheckbox = document.getElementById("disable-jit");
+
+function detectIOSorSafari() {
+  return (
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    /iPad/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent)) ||
+    (/Safari/i.test(navigator.userAgent) && !/Chrome/i.test(navigator.userAgent))
+  );
+}
+
+const savedJit = localStorage.getItem("yukkuri-disable-jit");
+if (savedJit !== null) {
+  disableJitCheckbox.checked = savedJit === "true";
+} else {
+  disableJitCheckbox.checked = detectIOSorSafari();
+}
 
 let convertTimer = null;
 let currentAudio = null;
 let currentAudioUrl = null;
 let lastWavBlob = null;
 let playbackSeq = 0;
+
+const highlightLayer = document.createElement("div");
+highlightLayer.className = "highlight-layer";
+inputEl.parentNode.insertBefore(highlightLayer, inputEl);
+
+const unsupportedHint = document.createElement("div");
+unsupportedHint.className = "unsupported-hint";
+unsupportedHint.hidden = true;
+
+const hintText = document.createElement("span");
+hintText.textContent = "包含不支持的字符，已自动过滤";
+
+const stripBtn = document.createElement("button");
+stripBtn.className = "strip-btn";
+stripBtn.textContent = "自动剔除";
+stripBtn.addEventListener("click", () => {
+  const filtered = filterUnsupported(inputEl.value);
+  if (filtered.length !== inputEl.value.length) {
+    inputEl.value = filtered;
+    updateHighlight(filtered);
+    clearTimeout(convertTimer);
+    convertTimer = setTimeout(convert, 0);
+  }
+});
+
+unsupportedHint.appendChild(hintText);
+unsupportedHint.appendChild(stripBtn);
+inputEl.parentNode.after(unsupportedHint);
+
+function updateHighlight(text) {
+  if (!text) {
+    highlightLayer.textContent = "";
+    unsupportedHint.hidden = true;
+    return;
+  }
+  let hasUnsupported = false;
+  const frag = document.createDocumentFragment();
+  for (const char of text) {
+    const span = document.createElement("span");
+    span.textContent = char;
+    if (!isSupported(char)) {
+      span.className = "unsupported";
+      hasUnsupported = true;
+    }
+    frag.appendChild(span);
+  }
+  highlightLayer.textContent = "";
+  highlightLayer.appendChild(frag);
+  unsupportedHint.hidden = !hasUnsupported;
+}
 
 const SETTINGS_KEY = "yukkuri-settings";
 
@@ -119,7 +186,7 @@ function saveSettings() {
   try {
     localStorage.setItem(
       SETTINGS_KEY,
-      JSON.stringify({ voice: voiceSelect.value, speed: speedInput.value })
+      JSON.stringify({ voice: voiceSelect.value, speed: speedInput.value, jitFallback: jitCheckbox.checked })
     );
   } catch {}
 }
@@ -168,12 +235,8 @@ speedResetBtn.addEventListener("click", () => {
   updateSpeedReset();
 });
 
-function getPreviewText() {
-  return previewEl.textContent.trim();
-}
-
 function getSpeakText() {
-  return getPreviewText();
+  return previewEl.textContent.trim();
 }
 
 async function loadVoice(voiceName) {
@@ -181,10 +244,15 @@ async function loadVoice(voiceName) {
   setStatus(`正在加载语音「${voiceName}」...`, "loading");
   setLoading(true);
   try {
-    await ttsRequest("load", { voice: voiceName });
+    const disableJit = disableJitCheckbox.checked;
+    await ttsRequest("load", { voice: voiceName, disableJit });
     if (ver !== loadVersion) return false;
     voiceReady = true;
-    setStatus("准备就绪", "ready");
+    if (disableJit) {
+      setStatus("准备就绪 • 兼容模式（JIT已关闭）", "warning");
+    } else {
+      setStatus("准备就绪", "ready");
+    }
     refreshControls();
     return true;
   } catch (err) {
@@ -315,20 +383,21 @@ function flushConvert() {
 
 inputEl.addEventListener("input", (e) => {
   if (e.isComposing) return;
+  const text = e.target.value;
+  updateHighlight(text);
   clearTimeout(convertTimer);
   convertTimer = setTimeout(convert, 300);
 });
 
+disableJitCheckbox.addEventListener("change", () => {
+  localStorage.setItem("yukkuri-disable-jit", disableJitCheckbox.checked);
+  invalidateAudio();
+  saveSettings();
+  loadVoice(voiceSelect.value);
+});
+
 accentCheckbox.addEventListener("change", convert);
 longPauseCheckbox.addEventListener("change", convert);
-
-inputEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.ctrlKey && !e.isComposing) {
-    clearTimeout(convertTimer);
-    convertTimer = null;
-    convert();
-  }
-});
 
 speakBtn.addEventListener("click", async () => {
   flushConvert();
@@ -388,6 +457,7 @@ voiceSelect.addEventListener("change", async () => {
       initDict().catch((err) => console.error("Dictionary load error:", err)),
     ]);
     convert();
+    updateHighlight(inputEl.value);
   } finally {
     loadingOverlay.classList.add("hidden");
   }

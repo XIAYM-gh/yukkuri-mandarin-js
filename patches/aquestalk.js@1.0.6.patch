@@ -20,7 +20,7 @@ index 8930e1451d4bb9182ece96476ea94676ba8a4e88..7f9c3a8861a4c42a826aa2cd482f5008
          call(emu, __classPrivateFieldGet(this, _AquesTalk_aquesTalk_SyntheAddress, "f"));
          try {
 diff --git a/dist/v86_emu.js b/dist/v86_emu.js
-index 798dd0137afddf8ea6aca2142c50d2979e7f54fe..4a264d4fba2ac47bc330888bf0b52dfef0586a73 100644
+index 798dd0137afddf8ea6aca2142c50d2979e7f54fe..a0698fa447c3be40c238af748a78d16a86313feb 100644
 --- a/dist/v86_emu.js
 +++ b/dist/v86_emu.js
 @@ -28,7 +28,7 @@ export class V86Emu {
@@ -32,38 +32,18 @@ index 798dd0137afddf8ea6aca2142c50d2979e7f54fe..4a264d4fba2ac47bc330888bf0b52dfe
          const wasmPath = options.wasmPath;
          // Create a minimal multiboot binary: just a HLT loop
          const MULTIBOOT_MAGIC = 0x1BADB002;
-diff --git a/src/index.ts b/src/index.ts
-index 00ae400aa40650be471fd2f52fec2e02d758192d..7d900caca3a37be3ca24a3879cffde73a5160f6a 100644
---- a/src/index.ts
-+++ b/src/index.ts
-@@ -21,6 +21,8 @@ import {
- import { parsePE } from "./pe.js";
- import { NATIVE_CLIB_BIN, NATIVE_CLIB_SYMBOLS } from "./native_code.js";
- 
-+const NOP_SLED = new Uint8Array(1048576).fill(NOP_CODE[0]);
-+
- export type Voice = "dvd" | "f1" | "f2" | "imd1" | "jgr" | "m1" | "m2" | "r1";
- 
- const VOICE_MAP: Record<Voice, { zip: URL; dll: string }> = {
-@@ -194,7 +196,7 @@ export class AquesTalk {
- 
-     const return_fn_addr = this.#heap.set_mem_value(
-       emu,
--      new Uint8Array(1048576).fill(NOP_CODE[0])
-+      NOP_SLED
-     );
-     emu.set_eip(return_fn_addr);
-     call(emu, this.#aquesTalk_SyntheAddress);
-diff --git a/src/v86_emu.ts b/src/v86_emu.ts
-index 1252ffeeee686c0810803019d1b9d352bc62f02d..7a801529e760df62fbef99502216380cd1e3ea6d 100644
---- a/src/v86_emu.ts
-+++ b/src/v86_emu.ts
-@@ -45,7 +45,7 @@ export class V86Emu {
-    * Creates a V86 instance with multiboot to get flat 32-bit protected mode.
-    */
-   async init(options: { memorySize?: number; wasmPath?: string } = {}) {
--    const memorySize = options.memorySize ?? 1024 * 1024 * 1024; // 1GB default
-+    const memorySize = options.memorySize ?? 768 * 1024 * 1024;
-     const wasmPath = options.wasmPath;
- 
-     // Create a minimal multiboot binary: just a HLT loop
+@@ -55,12 +55,14 @@ export class V86Emu {
+             memory_size: memorySize,
+             vga_memory_size: 0,
+             autostart: false,
++            disable_jit: !!options.disableJit,
+             multiboot: { buffer: bin },
+         };
+         if (wasmPath) {
+             v86Options.wasm_path = wasmPath;
+         }
+         this.emulator = new V86(v86Options);
++        this.jitDisabled = !!options.disableJit;
+         // Wait for emulator to be ready
+         await new Promise((resolve) => {
+             this.emulator.add_listener("emulator-ready", () => {

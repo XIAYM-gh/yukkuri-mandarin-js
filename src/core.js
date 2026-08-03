@@ -1,6 +1,6 @@
 import { preProcess } from "./pre-process.js";
 import { hanziProcess } from "./hanzi-process.js";
-import { nonHanziProcess } from "./non-hanzi-process.js";
+import { nonHanziProcess, filterUnsupported } from "./non-hanzi-process.js";
 import { postProcess } from "./post-process.js";
 import { NonHanziModes } from "./settings.js";
 import { DatabaseManager } from "./database-mngr.js";
@@ -20,6 +20,7 @@ export function textConvert(
   }
   if (!sentence) return "";
 
+  sentence = filterUnsupported(sentence);
   sentence = preProcess(sentence);
   const [hanzi, nonHanzi, lastType] = divide(sentence);
   const resHanzi = hanziProcess(hanzi, tokenizer, pinyinDatabase);

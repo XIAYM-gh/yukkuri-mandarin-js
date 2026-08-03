@@ -44,7 +44,7 @@ self.onmessage = (e) => {
   if (type === "load") {
     loadChain = loadChain
       .then(async () => {
-        const voice = payload.voice;
+        const { voice, disableJit } = payload;
         if (voice === currentVoice) {
           self.postMessage({ type: "load", reqId });
           return;
@@ -65,7 +65,7 @@ self.onmessage = (e) => {
           aq = null;
         }
         cacheClear();
-        aq = await load(voice);
+        aq = await load(voice, { disableJit });
         currentVoice = voice;
         voiceCache.set(voice, aq);
         self.postMessage({ type: "load", reqId });

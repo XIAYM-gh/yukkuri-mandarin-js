@@ -20,7 +20,9 @@
 
     <main>
       <section class="card">
-        <textarea id="input-text" rows="4" placeholder="输入普通话文本，例如：你好世界。">油库里普通话。你好世界。</textarea>
+        <div class="input-wrapper">
+          <textarea id="input-text" rows="4" placeholder="输入普通话文本，例如：你好世界。">油库里普通话。你好世界。</textarea>
+        </div>
         <div class="options">
           <label class="checkbox-label">
             <input type="checkbox" id="without-accent" />
@@ -30,8 +32,10 @@
             <input type="checkbox" id="long-pause" />
             句间长停顿
           </label>
-          <span class="hint">自动转换 &middot; Ctrl+Enter 手动触发</span>
-        </div>
+          <label class="checkbox-label">
+            <input type="checkbox" id="disable-jit" />
+            兼容模式（关闭JIT）
+          </label>
       </section>
 
       <section class="card">

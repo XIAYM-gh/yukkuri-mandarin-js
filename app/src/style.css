@@ -79,22 +79,58 @@ header h1 {
   margin-bottom: 0.75rem;
 }
 
-textarea {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--text);
+.input-wrapper {
+  position: relative;
+}
+
+.input-wrapper textarea,
+.input-wrapper .highlight-layer {
   font-family: var(--font);
   font-size: 1rem;
+  line-height: 1.6;
   padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  width: 100%;
+  min-height: 6.4rem;
+}
+
+.input-wrapper textarea {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: var(--text);
   resize: vertical;
   transition: border-color 0.15s;
 }
 
-textarea:focus {
+.input-wrapper textarea:focus {
   outline: none;
   border-color: var(--text-dim);
+}
+
+.input-wrapper .highlight-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow: hidden;
+  color: transparent;
+  border-color: transparent;
+}
+
+.highlight-layer .unsupported {
+  background: rgba(255, 60, 60, 0.35);
+  border-radius: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .highlight-layer .unsupported {
+    background: rgba(255, 100, 100, 0.5);
+  }
 }
 
 .options {
@@ -103,11 +139,6 @@ textarea:focus {
   gap: 1rem;
   align-items: center;
   flex-wrap: wrap;
-}
-
-.hint {
-  font-size: 0.8rem;
-  color: var(--text-dim);
 }
 
 .checkbox-label {
@@ -343,10 +374,6 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text);
 }
 
-.btn:active {
-  background: var(--bg);
-}
-
 .btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
@@ -386,6 +413,49 @@ input[type="range"]::-moz-range-thumb {
 
 .info-section li {
   margin-bottom: 0.3rem;
+}
+
+.unsupported-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 4px;
+  background: rgba(255, 60, 60, 0.15);
+  border: 1px solid rgba(255, 60, 60, 0.3);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.unsupported-hint[hidden] {
+  display: none;
+}
+
+.strip-btn {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.strip-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  .unsupported-hint {
+    background: rgba(255, 100, 100, 0.2);
+    border-color: rgba(255, 100, 100, 0.4);
+  }
 }
 
 @media (max-width: 480px) {

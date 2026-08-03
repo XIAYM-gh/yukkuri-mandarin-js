@@ -4,4 +4,4 @@ packages:
 allowBuilds:
   esbuild: true
 patchedDependencies:
-  aquestalk.js: patches/aquestalk.js.patch
+  aquestalk.js@1.0.6: patches/aquestalk.js@1.0.6.patch

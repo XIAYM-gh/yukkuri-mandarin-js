@@ -40,6 +40,28 @@ export function nonHanziProcess(fragments, config = null, { longPause = false } 
   return result;
 }
 
+function toHalfWidth(char) {
+  const code = char.charCodeAt(0);
+  if (code >= 0xff01 && code <= 0xff5e) {
+    return String.fromCharCode(code - 0xfee0);
+  }
+  return char;
+}
+
+function isSupported(char) {
+  if (!char || char.length !== 1) return false;
+  const code = char.charCodeAt(0);
+  if (0x4e00 <= code && code <= 0x9fff) return true;
+  if (char >= "0" && char <= "9") return true;
+  const normalized = toHalfWidth(char);
+  return classify(normalized) !== "others";
+}
+
+function filterUnsupported(text) {
+  if (!text) return "";
+  return [...text].filter((c) => isSupported(c)).join("");
+}
+
 function classify(char) {
   if (char.length !== 1) {
     throw new Error("输入必须是单个字符。");
@@ -198,4 +220,4 @@ function othersConvert(fragment, mode, replace) {
   return modeHandler(fragment, mode, replace);
 }
 
-export { cleanPunctuation, normalizeGana, classify };
+export { cleanPunctuation, normalizeGana, classify, isSupported, filterUnsupported };
