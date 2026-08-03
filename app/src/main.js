@@ -124,8 +124,6 @@ let convertTimer = null;
 let lastWavBlob = null;
 let playbackSeq = 0;
 let tonePlayer = null;
-let tonePitchShift = null;
-let _toneGate = null;
 
 const highlightLayer = document.createElement("div");
 highlightLayer.className = "highlight-layer";
@@ -246,18 +244,12 @@ speedResetBtn.addEventListener("click", () => {
 pitchInput.addEventListener("input", () => {
   const val = Number(pitchInput.value);
   pitchValue.textContent = val > 0 ? `+${val}` : `${val}`;
-  if (tonePitchShift) {
-    tonePitchShift.pitch = val;
-  }
   pitchResetBtn.disabled = val === 0;
 });
 
 pitchResetBtn.addEventListener("click", () => {
   pitchInput.value = 0;
   pitchValue.textContent = "0";
-  if (tonePitchShift) {
-    tonePitchShift.pitch = 0;
-  }
   pitchResetBtn.disabled = true;
 });
 
@@ -323,19 +315,11 @@ async function speak(text, voice, speed) {
   await Tone.start();
   if (seq !== playbackSeq) return;
 
-  // Reuse or create pitch shift node (persistent across playbacks)
-  if (!tonePitchShift) {
-    tonePitchShift = new Tone.PitchShift({
-      pitch: Number(pitchInput.value),
-      windowSize: 0.1,
-    }).toDestination();
-  } else {
-    tonePitchShift.pitch = Number(pitchInput.value);
-  }
+  const pitchRate = Math.pow(2, Number(pitchInput.value) / 12);
 
-  // Fresh player per playback
   const url = URL.createObjectURL(blob);
-  const player = new Tone.Player().connect(tonePitchShift);
+  const player = new Tone.Player().toDestination();
+  player.playbackRate = pitchRate;
   player.onstop = () => {
     if (seq === playbackSeq) onPlaybackEnd();
   };
@@ -461,11 +445,8 @@ speakBtn.addEventListener("click", async () => {
 });
 
 async function renderPitchedWav(blob, pitchSemitones) {
-  // Convert blob → AudioBuffer → render through PitchShift → return WAV blob
   const arrayBuffer = await blob.arrayBuffer();
-  const url = URL.createObjectURL(blob);
 
-  // Measure source duration
   const measurer = new AudioContext();
   const srcBuffer = await measurer.decodeAudioData(arrayBuffer.slice(0));
   const duration = srcBuffer.duration;
@@ -473,18 +454,15 @@ async function renderPitchedWav(blob, pitchSemitones) {
   const channels = srcBuffer.numberOfChannels;
   measurer.close();
 
-  // Offline render with pitch shift
   const result = await Tone.Offline((ctx) => {
-    // Create a Player from the loaded buffer
     const load = Tone.ToneAudioBuffer.fromArray(
       Array.from({ length: channels }, (_, ch) => srcBuffer.getChannelData(ch))
     );
-    const player = new Tone.Player(load)
-      .connect(new Tone.PitchShift({ pitch: pitchSemitones }).toDestination());
+    const player = new Tone.Player(load).toDestination();
+    player.playbackRate = Math.pow(2, pitchSemitones / 12);
     player.start(0);
-  }, duration, channels, sampleRate);
+  }, duration / Math.pow(2, pitchSemitones / 12), channels, sampleRate);
 
-  URL.revokeObjectURL(url);
   return wavFromAudioBuffer(result);
 }
 
