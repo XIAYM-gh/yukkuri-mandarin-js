@@ -1,6 +1,6 @@
 # Yukkuri-Mandarin-JS
 
-[[在线 Demo]](https://yukkuri.xiaym.top/)
+[[在线 Demo (Vercel)]](https://yukkuri.xiaym.top/) [[在线 Demo (Cloudflare)]](https://yukkuri-cf.xiaym.top/)
 
 **此项目的大部分内容由 LLM 辅助构建。**
 
