@@ -389,6 +389,13 @@ inputEl.addEventListener("input", (e) => {
   convertTimer = setTimeout(convert, 300);
 });
 
+inputEl.addEventListener("compositionend", () => {
+  const text = inputEl.value;
+  updateHighlight(text);
+  clearTimeout(convertTimer);
+  convertTimer = setTimeout(convert, 0);
+});
+
 disableJitCheckbox.addEventListener("change", () => {
   localStorage.setItem("yukkuri-disable-jit", disableJitCheckbox.checked);
   invalidateAudio();

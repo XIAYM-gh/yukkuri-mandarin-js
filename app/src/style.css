@@ -116,7 +116,6 @@ header h1 {
   z-index: 0;
   pointer-events: none;
   white-space: pre-wrap;
-  word-break: break-all;
   overflow: hidden;
   color: transparent;
   border-color: transparent;

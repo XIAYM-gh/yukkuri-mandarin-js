@@ -1,4 +1,17 @@
+import { pinyin } from "pinyin-pro";
 import { NonHanziModes } from "./settings.js";
+
+const _pinyinCache = new Map();
+
+function hasPinyin(char) {
+  let result = _pinyinCache.get(char);
+  if (result === undefined) {
+    const p = pinyin(char, { type: "array", toneType: "num", v: true });
+    result = p.length > 0 && /^[a-z]+[0-5]$/.test(p[0]);
+    _pinyinCache.set(char, result);
+  }
+  return result;
+}
 
 export function nonHanziProcess(fragments, config = null, { longPause = false } = {}) {
   if (!fragments || !fragments.length) return [];
@@ -51,7 +64,7 @@ function toHalfWidth(char) {
 function isSupported(char) {
   if (!char || char.length !== 1) return false;
   const code = char.charCodeAt(0);
-  if (0x4e00 <= code && code <= 0x9fff) return true;
+  if (0x4e00 <= code && code <= 0x9fff) return hasPinyin(char);
   if (char >= "0" && char <= "9") return true;
   const normalized = toHalfWidth(char);
   return classify(normalized) !== "others";
