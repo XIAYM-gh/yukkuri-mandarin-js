@@ -178,6 +178,7 @@ const statusEl = document.getElementById("status");
 const genTimeEl = document.getElementById("gen-time");
 const speakBtn = document.getElementById("speak-btn");
 const downloadBtn = document.getElementById("download-btn");
+const downloadMp3Btn = document.getElementById("download-btn-mp3");
 const accentCheckbox = document.getElementById("without-accent");
 const longPauseCheckbox = document.getElementById("long-pause");
 const disableJitCheckbox = document.getElementById("disable-jit");
@@ -299,12 +300,14 @@ function formatDuration(ms) {
 function refreshControls() {
   speakBtn.disabled = !voiceReady || !previewValid;
   downloadBtn.disabled = !previewValid;
+  downloadMp3Btn.disabled = !previewValid;
 }
 
 function setLoading(loading) {
   isBusy = loading;
   speakBtn.disabled = loading || !voiceReady || !previewValid;
   downloadBtn.disabled = loading || !previewValid;
+  downloadMp3Btn.disabled = loading || !previewValid;
   inputEl.disabled = loading;
   voiceSelect.disabled = loading;
   speedInput.disabled = loading;
@@ -566,44 +569,77 @@ function renderPitchedWav(blob, pitchSemitones) {
   });
 }
 
-downloadBtn.addEventListener("click", async () => {
-  flushConvert();
-  if (!previewValid) return;
-  const text = getSpeakText();
-  if (!text) return;
+const mp3Worker = new Worker(new URL("./mp3-worker.js", import.meta.url), {
+  type: "module",
+});
 
-  if (!lastWavBlob) {
-    const btnText = downloadBtn.textContent;
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = "合成中...";
-    await synthesize(text, voiceSelect.value, parseInt(speedInput.value, 10));
-    downloadBtn.disabled = !previewValid;
-    downloadBtn.textContent = btnText;
-  }
+let _mp3ReqId = 0;
+function encodeMp3(blob, kbps = 128) {
+  return new Promise((resolve, reject) => {
+    const id = ++_mp3ReqId;
+    const handler = (e) => {
+      if (e.data.id !== id) return;
+      mp3Worker.removeEventListener("message", handler);
+      if (e.data.ok) resolve(e.data.blob);
+      else reject(new Error(e.data.error));
+    };
+    mp3Worker.addEventListener("message", handler);
+    mp3Worker.postMessage({ blob, kbps, id });
+  });
+}
 
-  if (!lastWavBlob) return;
-
+async function getRenderWav() {
+  if (!lastWavBlob) return null;
   const pitch = Number(pitchInput.value);
-  let wavBlob = lastWavBlob;
-  if (pitch !== 0) {
-    const btnText = downloadBtn.textContent;
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = "渲染中...";
-    try {
-      wavBlob = await renderPitchedWav(lastWavBlob, pitch);
-    } catch (err) {
-      console.error("Pitch render error:", err);
-      setStatus("渲染失败", "error");
-    }
-    downloadBtn.disabled = !previewValid;
-    downloadBtn.textContent = btnText;
-  }
+  if (pitch !== 0) return renderPitchedWav(lastWavBlob, pitch);
+  return lastWavBlob;
+}
 
+function downloadBlob(blob, ext) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(wavBlob);
-  a.download = `yukkuri-${voiceSelect.value}-${speedInput.value}-${String(pitch).replace(".", "_")}-${Date.now()}.wav`;
+  a.href = URL.createObjectURL(blob);
+  a.download = `yukkuri-${voiceSelect.value}-${speedInput.value}-${String(Number(pitchInput.value)).replace(".", "_")}-${Date.now()}.${ext}`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+async function runDownload(btn, format) {
+  const btnText = btn.textContent;
+  btn.disabled = true;
+  try {
+    if (!lastWavBlob) {
+      btn.textContent = "合成中...";
+      const text = getSpeakText();
+      await synthesize(text, voiceSelect.value, parseInt(speedInput.value, 10));
+      btn.disabled = true;
+    }
+    const wavBlob = await getRenderWav();
+    if (!wavBlob) return;
+    let blob = wavBlob;
+    if (format === "mp3") {
+      btn.textContent = "编码中...";
+      blob = await encodeMp3(wavBlob);
+    }
+    downloadBlob(blob, format);
+  } catch (err) {
+    console.error(`${format} download error:`, err);
+    setStatus("下载失败", "error");
+  } finally {
+    btn.textContent = btnText;
+    btn.disabled = !previewValid;
+  }
+}
+
+downloadBtn.addEventListener("click", () => {
+  flushConvert();
+  if (!previewValid) return;
+  runDownload(downloadBtn, "wav");
+});
+
+downloadMp3Btn.addEventListener("click", () => {
+  flushConvert();
+  if (!previewValid) return;
+  runDownload(downloadMp3Btn, "mp3");
 });
 
 voiceSelect.addEventListener("change", async () => {

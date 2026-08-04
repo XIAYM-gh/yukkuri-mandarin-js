@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "aquestalk.js": "^1.0.6",
     "cmu-pronouncing-dictionary": "^3.0.0",
     "yukkuri-mandarin-js": "workspace:*"

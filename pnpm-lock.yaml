@@ -17,6 +17,9 @@ importers:
 
   app:
     dependencies:
+      '@breezystack/lamejs':
+        specifier: ^1.2.7
+        version: 1.2.7
       aquestalk.js:
         specifier: ^1.0.6
         version: 1.0.6(patch_hash=b4453f3659c72273d1715258e0db6e975048ad8a5e57a4a0330efc85a070f49d)
@@ -32,6 +35,9 @@ importers:
         version: 8.2.0
 
 packages:
+
+  '@breezystack/lamejs@1.2.7':
+    resolution: {integrity: sha512-6wc7ck65ctA75Hq7FYHTtTvGnYs6msgdxiSUICQ+A01nVOWg6rqouZB8IdyteRlfpYYiFovkf67dIeOgWIUzTA==}
 
   '@emnapi/core@2.0.0-alpha.3':
     resolution: {integrity: sha512-AZypUeJ/yByuxyS7BlSNRDOMLMlROYtjYdIAuBmJssVz1UJDSeYxLrdizhXCFYhedC5bqd/ASy8EuNXbVVXp9g==}
@@ -375,6 +381,8 @@ packages:
         optional: true
 
 snapshots:
+
+  '@breezystack/lamejs@1.2.7': {}
 
   '@emnapi/core@2.0.0-alpha.3':
     dependencies:
