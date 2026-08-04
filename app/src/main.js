@@ -1,31 +1,91 @@
-import { textConvert, NonHanziModes, cleanPunctuation, normalizeGana, DatabaseManager, isSupported, filterUnsupported } from "yukkuri-mandarin-js";
+import {
+  textConvert,
+  NonHanziModes,
+  cleanPunctuation,
+  normalizeGana,
+  DatabaseManager,
+  isSupported,
+  filterUnsupported,
+} from "yukkuri-mandarin-js";
 
 const ARPA_KATA = {
-  AA:"アー", AE:"ア", AH:"ア", AO:"オー",
-  AW:"アウ", AY:"アイ", EH:"エ", ER:"アー",
-  EY:"エイ", IH:"イ", IY:"イー", OW:"オウ",
-  OY:"オイ", UH:"ウ", UW:"ウー",
-  B:"ブ", CH:"チ", D:"ド", DH:"ズ",
-  F:"フ", G:"グ", HH:"ハ", JH:"ジ",
-  K:"ク", L:"ル", M:"ム", N:"ン",
-  NG:"ング", P:"プ", R:"ル", S:"ス",
-  SH:"シ", T:"ト", TH:"ス", V:"ブ",
-  W:"ワ", Y:"イ", Z:"ズ", ZH:"ジ",
+  AA: "アー",
+  AE: "ア",
+  AH: "ア",
+  AO: "オー",
+  AW: "アウ",
+  AY: "アイ",
+  EH: "エ",
+  ER: "アー",
+  EY: "エイ",
+  IH: "イ",
+  IY: "イー",
+  OW: "オウ",
+  OY: "オイ",
+  UH: "ウ",
+  UW: "ウー",
+  B: "ブ",
+  CH: "チ",
+  D: "ド",
+  DH: "ズ",
+  F: "フ",
+  G: "グ",
+  HH: "ハ",
+  JH: "ジ",
+  K: "ク",
+  L: "ル",
+  M: "ム",
+  N: "ン",
+  NG: "ング",
+  P: "プ",
+  R: "ル",
+  S: "ス",
+  SH: "シ",
+  T: "ト",
+  TH: "ス",
+  V: "ブ",
+  W: "ワ",
+  Y: "イ",
+  Z: "ズ",
+  ZH: "ジ",
 };
 
 function arpaToKana(arpa) {
   const phones = arpa.split(/\s+/);
   const end = phones.indexOf("#");
   const validPhones = end >= 0 ? phones.slice(0, end) : phones;
-  return validPhones.map(ph => ARPA_KATA[ph.replace(/\d/g, "")] || "").join("");
+  return validPhones
+    .map((ph) => ARPA_KATA[ph.replace(/\d/g, "")] || "")
+    .join("");
 }
 
 const EN_SPELL = {
-  A:"エー", B:"ビー", C:"シー", D:"ディー", E:"イー",
-  F:"エフ", G:"ジー", H:"エイチ", I:"アイ", J:"ジェー",
-  K:"ケー", L:"エル", M:"エム", N:"エヌ", O:"オー",
-  P:"ピー", Q:"キュー", R:"アール", S:"エス", T:"ティー",
-  U:"ユー", V:"ブイ", W:"ダブリュー", X:"エックス", Y:"ワイ", Z:"ゼット",
+  A: "エー",
+  B: "ビー",
+  C: "シー",
+  D: "ディー",
+  E: "イー",
+  F: "エフ",
+  G: "ジー",
+  H: "エイチ",
+  I: "アイ",
+  J: "ジェー",
+  K: "ケー",
+  L: "エル",
+  M: "エム",
+  N: "エヌ",
+  O: "オー",
+  P: "ピー",
+  Q: "キュー",
+  R: "アール",
+  S: "エス",
+  T: "ティー",
+  U: "ユー",
+  V: "ブイ",
+  W: "ダブリュー",
+  X: "エックス",
+  Y: "ワイ",
+  Z: "ゼット",
 };
 
 let dictionary = null;
@@ -35,7 +95,7 @@ function englishToKana(text) {
     const word = dictionary[text.toLowerCase()];
     if (word) return arpaToKana(word);
   }
-  return [...text.toUpperCase()].map(c => EN_SPELL[c] || c).join("");
+  return [...text.toUpperCase()].map((c) => EN_SPELL[c] || c).join("");
 }
 
 function getNonHanziConfig() {
@@ -57,10 +117,9 @@ async function initDict() {
   dictionary = m.dictionary;
 }
 
-const ttsWorker = new Worker(
-  new URL("./tts-worker.js", import.meta.url),
-  { type: "module" }
-);
+const ttsWorker = new Worker(new URL("./tts-worker.js", import.meta.url), {
+  type: "module",
+});
 
 let voiceReady = false;
 let previewValid = false;
@@ -91,6 +150,23 @@ function ttsRequest(type, payload) {
 
 const inputEl = document.getElementById("input-text");
 const previewEl = document.getElementById("preview");
+const previewScrollbar = document.getElementById("preview-scrollbar");
+const previewThumb = document.getElementById("preview-thumb");
+
+function syncPreviewScroll() {
+  const canScroll = previewEl.scrollHeight > previewEl.clientHeight;
+  previewScrollbar.classList.toggle("visible", canScroll);
+  if (!canScroll) return;
+  const trackHeight = previewEl.clientHeight;
+  const ratio = trackHeight / previewEl.scrollHeight;
+  const thumbHeight = Math.max(24, ratio * trackHeight);
+  const scrollable = previewEl.scrollHeight - trackHeight;
+  const thumbTravel = trackHeight - thumbHeight;
+  previewThumb.style.height = `${thumbHeight}px`;
+  previewThumb.style.top = `${(previewEl.scrollTop / scrollable) * thumbTravel}px`;
+}
+
+previewEl.addEventListener("scroll", syncPreviewScroll);
 const voiceSelect = document.getElementById("voice-select");
 const speedInput = document.getElementById("speed");
 const speedValue = document.getElementById("speed-value");
@@ -109,9 +185,9 @@ const disableJitCheckbox = document.getElementById("disable-jit");
 function detectIOSorSafari() {
   return (
     /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    /iPad/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent)) ||
-    (/Safari/i.test(navigator.userAgent) && !/Chrome/i.test(navigator.userAgent))
+    (/Safari/i.test(navigator.userAgent) &&
+      !/Chrome/i.test(navigator.userAgent))
   );
 }
 
@@ -145,11 +221,20 @@ stripBtn.addEventListener("click", () => {
   const filtered = filterUnsupported(inputEl.value);
   if (filtered.length !== inputEl.value.length) {
     inputEl.value = filtered;
-    updateHighlight(filtered);
-    clearTimeout(convertTimer);
-    convertTimer = setTimeout(convert, 0);
+    syncInputState();
+    scheduleConvert(0);
   }
 });
+
+function autoGrowInput() {
+  inputEl.style.height = "auto";
+  inputEl.style.height = `${inputEl.scrollHeight}px`;
+}
+
+function syncInputState() {
+  autoGrowInput();
+  updateHighlight(inputEl.value);
+}
 
 unsupportedHint.appendChild(hintText);
 unsupportedHint.appendChild(stripBtn);
@@ -196,7 +281,7 @@ function saveSettings() {
         speed: speedInput.value,
         pitch: pitchInput.value,
         disableJit: disableJitCheckbox.checked,
-      })
+      }),
     );
   } catch {}
 }
@@ -228,32 +313,41 @@ function setLoading(loading) {
   pitchResetBtn.disabled = loading || Number(pitchInput.value) === 0;
 }
 
-speedInput.addEventListener("input", () => {
+function syncSliders() {
   speedValue.textContent = speedInput.value;
+  speedResetBtn.disabled = Number(speedInput.value) === 100;
+  pitchValue.textContent = formatPitch(Number(pitchInput.value));
+  pitchResetBtn.disabled = Number(pitchInput.value) === 0;
+}
+
+function formatPitch(v) {
+  return v > 0 ? `+${v}` : `${v}`;
+}
+
+speedInput.addEventListener("input", () => {
+  syncSliders();
   invalidateAudio();
   saveSettings();
-  speedResetBtn.disabled = Number(speedInput.value) === 100;
 });
 
 speedResetBtn.addEventListener("click", () => {
   speedInput.value = 100;
-  speedValue.textContent = "100";
+  syncSliders();
   invalidateAudio();
   saveSettings();
-  speedResetBtn.disabled = true;
 });
 
-pitchInput.addEventListener("input", () => {
-  const val = Number(pitchInput.value);
-  pitchValue.textContent = val > 0 ? `+${val}` : `${val}`;
-  pitchResetBtn.disabled = val === 0;
-});
+pitchInput.addEventListener("input", syncSliders);
 
 pitchResetBtn.addEventListener("click", () => {
   pitchInput.value = 0;
-  pitchValue.textContent = "0";
-  pitchResetBtn.disabled = true;
+  syncSliders();
 });
+
+function scheduleConvert(delay = 300) {
+  clearTimeout(convertTimer);
+  convertTimer = setTimeout(convert, delay);
+}
 
 function getSpeakText() {
   return previewEl.textContent.trim();
@@ -380,8 +474,9 @@ function stopPlayback() {
 function convert() {
   const input = inputEl.value.trim();
   if (!input) {
-    previewEl.textContent = "（请输入中文）";
+    previewEl.textContent = "N/A";
     previewValid = false;
+    syncPreviewScroll();
     refreshControls();
     invalidateAudio();
     return;
@@ -406,6 +501,7 @@ function convert() {
     previewEl.textContent = `转换出错: ${err.message}`;
     previewValid = false;
   }
+  syncPreviewScroll();
   refreshControls();
   invalidateAudio();
 }
@@ -424,17 +520,13 @@ function flushConvert() {
 
 inputEl.addEventListener("input", (e) => {
   if (e.isComposing) return;
-  const text = e.target.value;
-  updateHighlight(text);
-  clearTimeout(convertTimer);
-  convertTimer = setTimeout(convert, 300);
+  syncInputState();
+  scheduleConvert();
 });
 
 inputEl.addEventListener("compositionend", () => {
-  const text = inputEl.value;
-  updateHighlight(text);
-  clearTimeout(convertTimer);
-  convertTimer = setTimeout(convert, 0);
+  syncInputState();
+  scheduleConvert(0);
 });
 
 disableJitCheckbox.addEventListener("change", () => {
@@ -455,10 +547,9 @@ speakBtn.addEventListener("click", async () => {
   await speak(text, voiceSelect.value, parseInt(speedInput.value, 10));
 });
 
-const pitchWorker = new Worker(
-  new URL("./pitch-worker.js", import.meta.url),
-  { type: "module" }
-);
+const pitchWorker = new Worker(new URL("./pitch-worker.js", import.meta.url), {
+  type: "module",
+});
 
 let _pitchReqId = 0;
 function renderPitchedWav(blob, pitchSemitones) {
@@ -521,36 +612,34 @@ voiceSelect.addEventListener("change", async () => {
   await loadVoice(voiceSelect.value);
 });
 
+function clampRange(input, v) {
+  return Math.min(Math.max(v, Number(input.min)), Number(input.max));
+}
+
 (async function init() {
   const loadingOverlay = document.getElementById("loading-overlay");
   try {
     const saved = loadSettings();
-    if (saved.voice && [...voiceSelect.options].some((o) => o.value === saved.voice)) {
+    if (
+      saved.voice &&
+      [...voiceSelect.options].some((o) => o.value === saved.voice)
+    ) {
       voiceSelect.value = saved.voice;
     }
-    if (saved.speed) {
-      const v = Number(saved.speed);
-      if (Number.isFinite(v)) {
-        speedInput.value = Math.min(Math.max(v, speedInput.min), speedInput.max);
-        speedValue.textContent = speedInput.value;
-      }
+    if (saved.speed && Number.isFinite(Number(saved.speed))) {
+      speedInput.value = clampRange(speedInput, Number(saved.speed));
     }
-    if (saved.pitch) {
-      const v = Number(saved.pitch);
-      if (Number.isFinite(v)) {
-        pitchInput.value = String(v);
-        pitchValue.textContent = v > 0 ? `+${v}` : `${v}`;
-      }
+    if (saved.pitch && Number.isFinite(Number(saved.pitch))) {
+      pitchInput.value = String(clampRange(pitchInput, Number(saved.pitch)));
     }
-    speedResetBtn.disabled = Number(speedInput.value) === 100;
-    pitchResetBtn.disabled = Number(pitchInput.value) === 0;
+    syncSliders();
     const defaultVoice = voiceSelect.value;
     await Promise.all([
       loadVoice(defaultVoice),
       initDict().catch((err) => console.error("Dictionary load error:", err)),
     ]);
     convert();
-    updateHighlight(inputEl.value);
+    syncInputState();
   } finally {
     loadingOverlay.classList.add("hidden");
   }
