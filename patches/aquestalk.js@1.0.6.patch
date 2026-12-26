@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index 8930e1451d4bb9182ece96476ea94676ba8a4e88..7f9c3a8861a4c42a826aa2cd482f5008bbad90ed 100644
+index 8930e14..2f451dc 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -18,6 +18,7 @@ import { free_hook, malloc_hook, } from "./clib_hook.js";
@@ -19,8 +19,14 @@ index 8930e1451d4bb9182ece96476ea94676ba8a4e88..7f9c3a8861a4c42a826aa2cd482f5008
          emu.set_eip(return_fn_addr);
          call(emu, __classPrivateFieldGet(this, _AquesTalk_aquesTalk_SyntheAddress, "f"));
          try {
+@@ -229,3 +230,5 @@ export async function loadAquesTalk(zippath, dllpath, options = {}) {
+     await emu.init(options);
+     return new AquesTalk(dllfile, emu);
+ }
++export { V86Emu, REG_EAX, REG_ESP, reg_read_uint32, reg_write_uint32, push, call, convert_sjis, from_bytes_uint32, to_bytes_uint32, WASM_URL };
++export { get_arg } from "./x86_util.js";
 diff --git a/dist/v86_emu.js b/dist/v86_emu.js
-index 798dd0137afddf8ea6aca2142c50d2979e7f54fe..a0698fa447c3be40c238af748a78d16a86313feb 100644
+index 798dd01..a0698fa 100644
 --- a/dist/v86_emu.js
 +++ b/dist/v86_emu.js
 @@ -28,7 +28,7 @@ export class V86Emu {

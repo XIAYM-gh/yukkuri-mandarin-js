@@ -1,4 +1,53 @@
 import { load } from "aquestalk.js";
+import { createAquesTalk2, createAquesTalk10, splitVoiceId } from "./aq-engines.js";
+import aqtk2DllUrl from "./voices/aqtk2/AquesTalk2.dll?url";
+import aqtk10DllUrl from "./voices/aqtk10/AquesTalk.dll?url";
+
+const aqtk2PhontUrls = {};
+for (const [path, url] of Object.entries(
+  import.meta.glob("./voices/aqtk2/phont/*.phont", {
+    query: "?url",
+    import: "default",
+    eager: true,
+  })
+)) {
+  aqtk2PhontUrls[path.split("/").pop().replace(/\.phont$/, "")] = url;
+}
+
+const assetCache = new Map();
+
+function loadAsset(url) {
+  let pending = assetCache.get(url);
+  if (!pending) {
+    pending = fetch(url).then((response) => {
+      if (!response.ok) {
+        throw new Error(`资源加载失败（HTTP ${response.status}）：${url}`);
+      }
+      return response.arrayBuffer();
+    });
+    assetCache.set(url, pending);
+    pending.catch(() => assetCache.delete(url));
+  }
+  return pending;
+}
+
+async function loadVoiceEngine(voice, disableJit) {
+  const { engine, name } = splitVoiceId(voice);
+  if (engine === "aqtk2") {
+    const phontUrl = aqtk2PhontUrls[name];
+    if (!phontUrl) throw new Error(`未知的 AquesTalk2 音色：${name}`);
+    const [dll, phont] = await Promise.all([
+      loadAsset(aqtk2DllUrl),
+      loadAsset(phontUrl),
+    ]);
+    return createAquesTalk2(dll, phont, { disableJit });
+  }
+  if (engine === "aqtk10") {
+    const dll = await loadAsset(aqtk10DllUrl);
+    return createAquesTalk10(dll, name, { disableJit });
+  }
+  return load(voice, { disableJit });
+}
 
 let aq = null;
 let currentVoice = null;
@@ -65,7 +114,7 @@ self.onmessage = (e) => {
           aq = null;
         }
         cacheClear();
-        aq = await load(voice, { disableJit });
+        aq = await loadVoiceEngine(voice, disableJit);
         currentVoice = voice;
         voiceCache.set(voice, aq);
         self.postMessage({ type: "load", reqId });
